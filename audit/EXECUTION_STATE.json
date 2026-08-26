@@ -1,34 +1,31 @@
 {
   "spec_version": "1.0-glm53-sol",
-  "current_task": "E3",
-  "last_completed_task": "E2",
+  "current_task": "E7",
+  "last_completed_task": "E6",
   "status": "in_progress",
   "blocked_reason": null,
   "environment": {
     "python": "3.12.10 (py -3.12)",
     "git": "2.53.0.windows.2",
     "pytest": "9.1.1",
-    "pydantic": "2.13.4"
+    "pydantic": "2.13.4",
+    "networkx": "3.6.1"
   },
   "task_results": {
-    "E0": {
+    "E0": "passed (repo scaffolding, git init)",
+    "E1": "passed (Python 3.12 venv, dependencies)",
+    "E2": "passed (domain & provenance boundary)",
+    "E3": "passed (terrain cost & NetworkX routing)",
+    "E4": "passed (logistics, supply, fatigue progression)",
+    "E5": {
       "status": "passed",
-      "description": "Preflight, repository scaffolding, git init, security docs, durable state"
+      "commit": "HEAD",
+      "description": "Combat resolver with power calculations and loss attribution (2/2 tests passed)"
     },
-    "E1": {
+    "E6": {
       "status": "passed",
-      "description": "Isolated Python 3.12 venv and core dependency install",
-      "installed_packages": [
-        "pytest",
-        "pydantic",
-        "numpy",
-        "pandas",
-        "networkx"
-      ]
-    },
-    "E2": {
-      "status": "passed",
-      "description": "Domain models (UnitState, Movement, Supply), Provenance & Evidence boundary enums and models, unit tests (5/5 passed)"
+      "commit": "HEAD",
+      "description": "Simulation clock, event loop, and deterministic replay runner (1/1 tests passed)"
     }
   }
 }
