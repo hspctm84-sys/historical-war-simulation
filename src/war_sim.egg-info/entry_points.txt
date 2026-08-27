@@ -1,0 +1,2 @@
+[console_scripts]
+war-sim = war_sim.cli:main

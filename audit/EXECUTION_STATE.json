@@ -8,8 +8,13 @@
     "python": "3.12.10 (py -3.12)",
     "git": "2.53.0.windows.2",
     "pytest": "9.1.1",
-    "pydantic": "2.13.4",
+    "pydantic": "2.10.6 (venv-local, 2026-08-27 venv recreation)",
     "networkx": "3.6.1"
+  },
+  "venv_repair_2026_08_27": {
+    "issue": "venv shadowed by Hermes PYTHONPATH env var; pydantic resolved from Hermes venv -> ModuleNotFoundError pydantic_core._pydantic_core",
+    "fix": "venv recreated with py -3.12; pydantic 2.10.6 + pydantic_core 2.29.0 installed venv-local; run tests via: env -i PATH=\"$PATH\" .venv/Scripts/python -m pytest",
+    "tests": "20 passed (11 unit + 9 integration), 0 failed"
   },
   "task_results": {
     "E0": "passed (repo scaffolding, git init)",

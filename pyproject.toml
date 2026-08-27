@@ -15,6 +15,19 @@ dependencies = [
     "networkx>=3.2.0",
 ]
 
+[project.scripts]
+war-sim = "war_sim.cli:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+]
+gis = [
+    "geopandas>=1.0.0",
+    "shapely>=2.0.0",
+    "pyproj>=3.6.0",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

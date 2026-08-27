@@ -1,7 +1,24 @@
 {
-  "timestamp": "2026-08-26T16:11:00+09:00",
+  "timestamp": "2026-08-27T10:15:00+09:00",
   "os_version": "Windows 11",
   "python_version": "3.12.10",
+  "python_launcher": "C:\\WINDOWS\\py -3.12 (C:\\Users\\hspct\\AppData\\Local\\Programs\\Python\\Python312\\python.exe)",
   "venv_path": "D:\\AI\\Historical-War-Simulation\\.venv",
-  "installed_packages": {}
+  "venv_recreated": "2026-08-27 (was shadowed by Hermes venv via PYTHONPATH env var)",
+  "installed_packages": {
+    "war-sim": "0.1.0 (editable)",
+    "pydantic": "2.10.6",
+    "pydantic_core": "2.29.0",
+    "networkx": "3.6.1",
+    "numpy": "2.5.2",
+    "pandas": "3.0.5",
+    "pytest": "9.1.1",
+    "pygments": "2.21.0"
+  },
+  "known_pitfalls": [
+    "PYTHONPATH inherited from Hermes agent shell (contains Hermes venv site-packages) shadows project venv. Run tests with: env -i PATH=\"$PATH\" .venv/Scripts/python -m pytest",
+    "pydantic 2.13 + pydantic_core 2.48 pair throws SystemError 'installed pydantic-core version X does not match required version' under this env; pinned to pydantic 2.10.6 + pydantic_core 2.29.0 which works",
+    "Default `python` on PATH is 3.11.15 (too old for requires-python >=3.12); use `py -3.12` launcher to create the venv"
+  ],
+  "test_status": "20 passed (11 unit + 9 integration), 0 failed, 2026-08-27"
 }

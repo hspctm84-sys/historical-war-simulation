@@ -1,0 +1,21 @@
+Metadata-Version: 2.4
+Name: war-sim
+Version: 0.1.0
+Summary: Historical War Simulation Engine (Goryeo/Three Kingdoms MVP)
+Requires-Python: >=3.12
+Description-Content-Type: text/markdown
+Requires-Dist: pydantic<3.0.0,>=2.0.0
+Requires-Dist: numpy>=1.26.0
+Requires-Dist: pandas>=2.2.0
+Requires-Dist: networkx>=3.2.0
+Provides-Extra: dev
+Requires-Dist: pytest>=7.0.0; extra == "dev"
+Provides-Extra: gis
+Requires-Dist: geopandas>=1.0.0; extra == "gis"
+Requires-Dist: shapely>=2.0.0; extra == "gis"
+Requires-Dist: pyproj>=3.6.0; extra == "gis"
+
+# Historical War Simulation Engine
+
+Evidence-aware premodern war simulation engine.
+Order: ENGINE FIRST -> GORYEO VALIDATION -> FIX/REGRESSION -> THREE KINGDOMS VALIDATION.

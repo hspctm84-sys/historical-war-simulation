@@ -1,0 +1,17 @@
+README.md
+pyproject.toml
+src/war_sim/__init__.py
+src/war_sim/cli.py
+src/war_sim/combat.py
+src/war_sim/domain.py
+src/war_sim/engine.py
+src/war_sim/logistics.py
+src/war_sim/provenance.py
+src/war_sim/routing.py
+src/war_sim/terrain.py
+src/war_sim.egg-info/PKG-INFO
+src/war_sim.egg-info/SOURCES.txt
+src/war_sim.egg-info/dependency_links.txt
+src/war_sim.egg-info/entry_points.txt
+src/war_sim.egg-info/requires.txt
+src/war_sim.egg-info/top_level.txt

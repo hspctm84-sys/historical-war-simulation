@@ -1,0 +1,12 @@
+pydantic<3.0.0,>=2.0.0
+numpy>=1.26.0
+pandas>=2.2.0
+networkx>=3.2.0
+
+[dev]
+pytest>=7.0.0
+
+[gis]
+geopandas>=1.0.0
+shapely>=2.0.0
+pyproj>=3.6.0

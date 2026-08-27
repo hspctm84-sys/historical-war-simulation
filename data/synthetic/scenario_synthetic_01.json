@@ -1,0 +1,48 @@
+{
+  "scenario_id": "SCENARIO-SYNTHETIC-01",
+  "name": "Synthetic Two-Army Engagement",
+  "max_steps": 5,
+  "seed": 1018,
+  "units": [
+    {
+      "unit_id": "GORYEO-01",
+      "side": "Goryeo",
+      "parent_command": null,
+      "mobility_class": "heavy_cavalry",
+      "personnel_min": 3000,
+      "personnel_max": 3000,
+      "personnel_scenario": 3000,
+      "position_x": 126.0,
+      "position_y": 38.0,
+      "location_name": "Field of Battle",
+      "supply_level": 1.0,
+      "fatigue": 0.0,
+      "morale": 1.0,
+      "cohesion": 1.0,
+      "readiness": 1.0,
+      "current_order": "attack",
+      "provenance_ids": [],
+      "assumption_ids": ["ASSUMPTION-SYNTH-01"]
+    },
+    {
+      "unit_id": "KHITAN-01",
+      "side": "Khitan",
+      "parent_command": null,
+      "mobility_class": "light_cavalry",
+      "personnel_min": 2500,
+      "personnel_max": 2500,
+      "personnel_scenario": 2500,
+      "position_x": 126.0,
+      "position_y": 38.0,
+      "location_name": "Field of Battle",
+      "supply_level": 1.0,
+      "fatigue": 0.0,
+      "morale": 1.0,
+      "cohesion": 1.0,
+      "readiness": 1.0,
+      "current_order": "attack",
+      "provenance_ids": [],
+      "assumption_ids": ["ASSUMPTION-SYNTH-01"]
+    }
+  ]
+}
