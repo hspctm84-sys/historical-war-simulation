@@ -1,0 +1,85 @@
+{
+  "scenario_id": "SCN-GUJU-1019-BASE",
+  "name": "Battle of Guju (1019) — Historical Baseline",
+  "max_steps": 6,
+  "seed": 1019,
+  "units": [
+    {
+      "unit_id": "UNIT-GORYEO-MAIN-GANG",
+      "side": "goryeo",
+      "mobility_class": "heavy_infantry",
+      "personnel_min": 100000,
+      "personnel_max": 208000,
+      "personnel_scenario": 150000,
+      "position_x": 30.0,
+      "position_y": 50.0,
+      "location_name": "Guju Plain",
+      "supply_level": 0.9,
+      "fatigue": 0.2,
+      "morale": 0.95,
+      "cohesion": 0.9,
+      "readiness": 0.95,
+      "current_order": "attack",
+      "provenance_ids": ["SRC-GORYEOSA-GANGGAMCHAN-01"],
+      "assumption_ids": []
+    },
+    {
+      "unit_id": "UNIT-GORYEO-CAV-KIM",
+      "side": "goryeo",
+      "mobility_class": "heavy_cavalry",
+      "personnel_min": 8000,
+      "personnel_max": 12000,
+      "personnel_scenario": 10000,
+      "position_x": 30.0,
+      "position_y": 50.0,
+      "location_name": "Guju Flank",
+      "supply_level": 1.0,
+      "fatigue": 0.1,
+      "morale": 1.0,
+      "cohesion": 1.0,
+      "readiness": 1.0,
+      "current_order": "attack",
+      "provenance_ids": ["SRC-GORYEOSA-KIMZONGHYEON-01"],
+      "assumption_ids": []
+    },
+    {
+      "unit_id": "UNIT-LIAO-KHITAN-MAIN",
+      "side": "khitan",
+      "mobility_class": "heavy_cavalry",
+      "personnel_min": 80000,
+      "personnel_max": 120000,
+      "personnel_scenario": 100000,
+      "position_x": 30.0,
+      "position_y": 50.0,
+      "location_name": "Guju Plain",
+      "supply_level": 0.5,
+      "fatigue": 0.6,
+      "morale": 0.75,
+      "cohesion": 0.8,
+      "readiness": 0.8,
+      "current_order": "attack",
+      "provenance_ids": ["SRC-LIAOSHI-XIAOPAIYA-01"],
+      "assumption_ids": []
+    }
+  ],
+  "if_rules": [
+    {
+      "rule_id": "RULE-KIM-CAV-SHOCK",
+      "name": "Kim Zong-hyeon Iron Cavalry Rear Shock Charge",
+      "condition_expr": "step == 3",
+      "actions": [
+        {"action_type": "modify_morale", "target_unit_id": "UNIT-LIAO-KHITAN-MAIN", "value": -0.35},
+        {"action_type": "modify_fatigue", "target_unit_id": "UNIT-LIAO-KHITAN-MAIN", "value": 0.3}
+      ],
+      "assumption_id": null
+    },
+    {
+      "rule_id": "RULE-KHITAN-ROUT",
+      "name": "Khitan Total Rout on Morale Collapse",
+      "condition_expr": "UNIT-LIAO-KHITAN-MAIN.morale < 0.45",
+      "actions": [
+        {"action_type": "retreat", "target_unit_id": "UNIT-LIAO-KHITAN-MAIN"}
+      ]
+    }
+  ]
+}

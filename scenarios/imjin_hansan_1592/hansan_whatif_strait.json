@@ -1,0 +1,47 @@
+{
+  "scenario_id": "SCN-IMJIN-HANSAN-1592-WHATIF-STRAIT",
+  "name": "Battle of Hansando (1592) — What-If: Narrow Strait Engagement without Crane Wing",
+  "max_steps": 6,
+  "seed": 1592,
+  "units": [
+    {
+      "unit_id": "UNIT-JOSEON-COMBINED-NAVY",
+      "side": "joseon",
+      "mobility_class": "warship",
+      "personnel_min": 3000,
+      "personnel_max": 6000,
+      "personnel_scenario": 4500,
+      "position_x": 128.45,
+      "position_y": 34.85,
+      "location_name": "Kyonnaeryang Narrow Strait",
+      "supply_level": 0.9,
+      "fatigue": 0.3,
+      "morale": 0.85,
+      "cohesion": 0.75,
+      "readiness": 0.8,
+      "current_order": "attack",
+      "provenance_ids": ["SRC-NANJUNG-ILGI-15920708"],
+      "assumption_ids": ["ASSUMP-WHATIF-STRAIT-MELEE"]
+    },
+    {
+      "unit_id": "UNIT-JAPAN-WAKIZAKA-FLEET",
+      "side": "japan",
+      "mobility_class": "warship",
+      "personnel_min": 4000,
+      "personnel_max": 8000,
+      "personnel_scenario": 6000,
+      "position_x": 128.45,
+      "position_y": 34.85,
+      "location_name": "Kyonnaeryang Narrow Strait",
+      "supply_level": 0.9,
+      "fatigue": 0.2,
+      "morale": 0.9,
+      "cohesion": 0.9,
+      "readiness": 0.95,
+      "current_order": "attack",
+      "provenance_ids": ["SRC-WAKIZAKA-KI-01"],
+      "assumption_ids": ["ASSUMP-WHATIF-GRAPPLING-BOARDING"]
+    }
+  ],
+  "if_rules": []
+}

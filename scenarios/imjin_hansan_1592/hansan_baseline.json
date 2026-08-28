@@ -1,0 +1,65 @@
+{
+  "scenario_id": "SCN-IMJIN-HANSAN-1592-BASE",
+  "name": "Battle of Hansando (1592) — Crane Wing Formation",
+  "max_steps": 6,
+  "seed": 1592,
+  "units": [
+    {
+      "unit_id": "UNIT-JOSEON-COMBINED-NAVY",
+      "side": "joseon",
+      "mobility_class": "warship",
+      "personnel_min": 3000,
+      "personnel_max": 6000,
+      "personnel_scenario": 4500,
+      "position_x": 128.43,
+      "position_y": 34.82,
+      "location_name": "Hansando Open Sea",
+      "supply_level": 1.0,
+      "fatigue": 0.1,
+      "morale": 0.98,
+      "cohesion": 0.98,
+      "readiness": 1.0,
+      "current_order": "attack",
+      "provenance_ids": ["SRC-NANJUNG-ILGI-15920708", "SRC-IMJIN-JANGCHO-HANSAN"],
+      "assumption_ids": []
+    },
+    {
+      "unit_id": "UNIT-JAPAN-WAKIZAKA-FLEET",
+      "side": "japan",
+      "mobility_class": "warship",
+      "personnel_min": 4000,
+      "personnel_max": 8000,
+      "personnel_scenario": 6000,
+      "position_x": 128.43,
+      "position_y": 34.82,
+      "location_name": "Hansando Open Sea",
+      "supply_level": 0.8,
+      "fatigue": 0.4,
+      "morale": 0.85,
+      "cohesion": 0.8,
+      "readiness": 0.85,
+      "current_order": "attack",
+      "provenance_ids": ["SRC-WAKIZAKA-KI-01", "SRC-SILLOK-159207"],
+      "assumption_ids": []
+    }
+  ],
+  "if_rules": [
+    {
+      "rule_id": "RULE-CRANE-WING-CANONADE",
+      "name": "Crane Wing Concentrated Cannon Fire",
+      "condition_expr": "step == 2",
+      "actions": [
+        {"action_type": "modify_morale", "target_unit_id": "UNIT-JAPAN-WAKIZAKA-FLEET", "value": -0.4},
+        {"action_type": "modify_fatigue", "target_unit_id": "UNIT-JAPAN-WAKIZAKA-FLEET", "value": 0.3}
+      ]
+    },
+    {
+      "rule_id": "RULE-JAPAN-SURVIVOR-ISLAND-FLIGHT",
+      "name": "Japanese Flagship Collapse & Island Escape",
+      "condition_expr": "UNIT-JAPAN-WAKIZAKA-FLEET.morale < 0.4",
+      "actions": [
+        {"action_type": "retreat", "target_unit_id": "UNIT-JAPAN-WAKIZAKA-FLEET"}
+      ]
+    }
+  ]
+}
