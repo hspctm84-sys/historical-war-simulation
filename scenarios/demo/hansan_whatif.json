@@ -1,0 +1,44 @@
+{
+  "scenario_id": "SCN-HANSAN-WHATIF-SUPPLY-CUT",
+  "name": "Battle of Hansando (What-If: Japanese Fleet Supply Starved & Low Morale)",
+  "max_steps": 5,
+  "seed": 100,
+  "units": [
+    {
+      "unit_id": "UNIT-JOSEON-FLEET",
+      "side": "joseon",
+      "mobility_class": "warship",
+      "personnel_min": 1000,
+      "personnel_max": 2000,
+      "personnel_scenario": 1500,
+      "position_x": 10.0,
+      "position_y": 10.0,
+      "supply_level": 1.0,
+      "fatigue": 0.1,
+      "morale": 0.95,
+      "cohesion": 0.95,
+      "readiness": 1.0,
+      "current_order": "attack",
+      "provenance_ids": ["SRC-NANJUNG-ILGI-01"],
+      "assumption_ids": []
+    },
+    {
+      "unit_id": "UNIT-JAPAN-FLEET",
+      "side": "japan",
+      "mobility_class": "warship",
+      "personnel_min": 2000,
+      "personnel_max": 4000,
+      "personnel_scenario": 3000,
+      "position_x": 10.0,
+      "position_y": 10.0,
+      "supply_level": 0.1,
+      "fatigue": 0.8,
+      "morale": 0.3,
+      "cohesion": 0.4,
+      "readiness": 0.3,
+      "current_order": "attack",
+      "provenance_ids": ["SRC-JAPAN-WAR-RECORD-01"],
+      "assumption_ids": ["ASSUMP-WHATIF-SUPPLY-DEPLETED"]
+    }
+  ]
+}

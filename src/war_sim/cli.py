@@ -1,8 +1,8 @@
 """CLI for the Historical War Simulation Engine.
 
-Provides five commands (per build plan Task E7):
+Provides five commands (per build plan Task E7 & E10):
   validate  — validate a scenario JSON file
-  run       — run a scenario and save the result
+  run       — run a scenario and save the result (supports --if rules)
   replay    — re-run a saved run and verify determinism
   inspect   — inspect run provenance (inputs, seed, hash)
   compare   — compare two runs (hash, unit states, events)
@@ -25,15 +25,12 @@ from war_sim.engine import (
     SimulationEvent,
     run_scenario,
 )
+from war_sim.rules import parse_cli_if_rule
 
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 def _load_scenario(path: Path) -> SimulationScenario:
     """Load a scenario from a JSON file."""
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = json.loads(path.read_text(encoding="utf-8-sig"))
     if "scenario_id" not in raw:
         raise ValueError(f"Scenario file missing 'scenario_id': {path}")
     if "units" not in raw:
@@ -50,7 +47,7 @@ def _save_json(obj: Any, path: Path) -> None:
 
 
 def _load_json(path: Path) -> Dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def _provenance_summary(run: SimulationRunResult) -> Dict[str, Any]:
@@ -80,10 +77,6 @@ def _provenance_summary(run: SimulationRunResult) -> Dict[str, Any]:
         ],
     }
 
-
-# ---------------------------------------------------------------------------
-# Commands
-# ---------------------------------------------------------------------------
 
 def cmd_validate(args: argparse.Namespace) -> int:
     """Validate a scenario JSON file."""
@@ -129,6 +122,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
     print(f"  units: {len(scenario.units)}")
     print(f"  max_steps: {scenario.max_steps}")
     print(f"  seed: {scenario.seed}")
+    print(f"  if_rules: {len(scenario.if_rules)}")
     return 0
 
 
@@ -136,9 +130,15 @@ def cmd_run(args: argparse.Namespace) -> int:
     """Run a scenario and save the result."""
     path = Path(args.scenario)
     scenario = _load_scenario(path)
+
+    # Ingest CLI --if rules
+    if getattr(args, "if_rules", None):
+        for idx, r_str in enumerate(args.if_rules, start=len(scenario.if_rules) + 1):
+            rule_obj = parse_cli_if_rule(r_str, index=idx)
+            scenario.if_rules.append(rule_obj)
+
     result = run_scenario(scenario)
 
-    # Save the run result with scenario embedded for replay
     run_dir = Path("runs")
     run_file = run_dir / f"{result.run_id}.json"
     run_payload = result.model_dump()
@@ -160,30 +160,23 @@ def cmd_replay(args: argparse.Namespace) -> int:
     if not run_path.exists():
         print(f"ERROR: run file not found: {run_path}", file=sys.stderr)
         return 1
-
-    saved = SimulationRunResult(**_load_json(run_path))
-
-    # Reconstruct scenario from the saved run's scenario_id
-    # The run file must include the scenario for replay
     raw = _load_json(run_path)
     if "scenario" not in raw:
-        print("ERROR: run file missing 'scenario' for replay (older format?)", file=sys.stderr)
-        print("  Re-run the scenario with 'war-sim run' to get a replayable file.", file=sys.stderr)
+        print(f"ERROR: run file missing embedded scenario: {run_path}", file=sys.stderr)
         return 1
 
     scenario = SimulationScenario(**raw["scenario"])
-    result = run_scenario(scenario)
+    original_result = SimulationRunResult(**raw)
 
-    if result.run_hash == saved.run_hash:
-        print(f"REPLAY OK: hash match")
-        print(f"  run_hash: {result.run_hash}")
-        print(f"  steps: {result.completed_steps}")
-        print(f"  events: {len(result.events)}")
+    replay_result = run_scenario(scenario)
+    if replay_result.run_hash == original_result.run_hash:
+        print(f"REPLAY OK: {original_result.run_id}")
+        print(f"  hash match: {replay_result.run_hash}")
         return 0
     else:
-        print("REPLAY FAILED: hash mismatch", file=sys.stderr)
-        print(f"  saved hash:  {saved.run_hash}", file=sys.stderr)
-        print(f"  replay hash: {result.run_hash}", file=sys.stderr)
+        print(f"REPLAY FAIL: hash mismatch for {original_result.run_id}", file=sys.stderr)
+        print(f"  original: {original_result.run_hash}", file=sys.stderr)
+        print(f"  replay:   {replay_result.run_hash}", file=sys.stderr)
         return 1
 
 
@@ -193,7 +186,6 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     if not run_path.exists():
         print(f"ERROR: run file not found: {run_path}", file=sys.stderr)
         return 1
-
     raw = _load_json(run_path)
     run = SimulationRunResult(**raw)
     prov = _provenance_summary(run)
@@ -243,19 +235,16 @@ def cmd_compare(args: argparse.Namespace) -> int:
     else:
         print("  HASH: DIFFER")
 
-    # Compare steps
     if run_a.completed_steps == run_b.completed_steps:
         print(f"  STEPS: MATCH ({run_a.completed_steps})")
     else:
         print(f"  STEPS: DIFFER ({run_a.completed_steps} vs {run_b.completed_steps})")
 
-    # Compare event count
     if len(run_a.events) == len(run_b.events):
         print(f"  EVENTS: MATCH ({len(run_a.events)})")
     else:
         print(f"  EVENTS: DIFFER ({len(run_a.events)} vs {len(run_b.events)})")
 
-    # Compare final unit states
     print("  FINAL UNITS:")
     units_a = {u.unit_id: u for u in run_a.final_units}
     units_b = {u.unit_id: u for u in run_b.final_units}
@@ -275,10 +264,6 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
-# ---------------------------------------------------------------------------
-# Entry point
-# ---------------------------------------------------------------------------
-
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="war-sim",
@@ -297,6 +282,7 @@ def main(argv: List[str] | None = None) -> int:
     # run
     p_run = sub.add_parser("run", help="Run a scenario and save the result")
     p_run.add_argument("scenario", help="Path to scenario JSON")
+    p_run.add_argument("--if", dest="if_rules", action="append", help="Dynamic If rule (e.g. 'step=3:UNIT_ID.order=retreat')")
     p_run.set_defaults(func=cmd_run)
 
     # replay

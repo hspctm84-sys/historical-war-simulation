@@ -1,4 +1,4 @@
-"""Simulation Engine Clock, Event Loop, and Deterministic Replay."""
+"""Simulation Engine Clock, Event Loop, Deterministic Replay, and Dynamic Rule Triggers."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from war_sim.domain import UnitState
 from war_sim.combat import CombatResult, resolve_combat
 from war_sim.logistics import update_unit_logistics_and_fatigue, StateDeltaLog
+from war_sim.rules import SimulationRule, evaluate_condition, apply_rule_actions
 
 
 class SimulationEvent(BaseModel):
@@ -26,6 +27,7 @@ class SimulationScenario(BaseModel):
     units: List[UnitState]
     max_steps: int = 10
     seed: int = 42
+    if_rules: List[SimulationRule] = Field(default_factory=list)
 
 
 class SimulationRunResult(BaseModel):
@@ -38,11 +40,29 @@ class SimulationRunResult(BaseModel):
 
 
 def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
-    """Execute a deterministic simulation run."""
+    """Execute a deterministic simulation run with dynamic conditional triggers."""
     units = {u.unit_id: u.model_copy() for u in scenario.units}
+    initial_personnel = {u.unit_id: u.personnel_scenario for u in scenario.units}
+    rules = [r.model_copy() for r in scenario.if_rules]
     events: List[SimulationEvent] = []
 
     for step in range(1, scenario.max_steps + 1):
+        # 0. Evaluate dynamic conditional If rules
+        for rule in rules:
+            if not rule.fired or rule.recurring:
+                if evaluate_condition(rule.condition_expr, step, units, initial_personnel):
+                    rule.fired = True
+                    action_logs = apply_rule_actions(rule, units, step)
+                    for l in action_logs:
+                        events.append(
+                            SimulationEvent(
+                                step=step,
+                                event_type="rule_triggered",
+                                description=f"Rule '{rule.name}' triggered on {l['target_unit']}: {l['action']} -> {l['value']}",
+                                payload=l,
+                            )
+                        )
+
         # 1. Logistics update for all units
         for uid, unit in list(units.items()):
             log_res = update_unit_logistics_and_fatigue(
