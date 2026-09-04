@@ -1,4 +1,4 @@
-﻿{
+{
   "spec_version": "1.0-glm53-sol",
   "task_results": {
     "E3": "passed (terrain cost & NetworkX routing)",
@@ -10,10 +10,12 @@
     "E9": "passed (ENGINE_RUNNABLE gate declared, 23/23 tests pass)",
     "E5": "passed (combat engagement resolver)",
     "E6": "passed (simulation clock, event loop, deterministic replay)",
-    "E0": "passed (repo scaffolding, git init)"
+    "E0": "passed (repo scaffolding, git init)",
+    "E10": "passed (dynamic conditional rules & what-if triggers)",
+    "E11": "passed (batch runner, capacity metrics, movement terrain integration, 50/50 tests pass)"
   },
-  "current_task": "E9",
-  "last_completed_task": "E8",
+  "current_task": "E11",
+  "last_completed_task": "E11",
   "status": "ENGINE_RUNNABLE",
   "blocked_reason": null,
   "environment": {
