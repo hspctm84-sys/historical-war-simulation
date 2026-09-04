@@ -19,6 +19,7 @@ from typing import Any, Dict, List
 
 from war_sim import __version__
 from war_sim.domain import UnitState, MobilityClass
+from war_sim.terrain import TerrainType
 from war_sim.engine import (
     SimulationScenario,
     SimulationRunResult,
@@ -26,6 +27,27 @@ from war_sim.engine import (
     run_scenario,
 )
 from war_sim.rules import parse_cli_if_rule
+
+
+def _scenario_fingerprint(scenario: SimulationScenario) -> str:
+    """SHA-256 fingerprint of the scenario's core state (units + rules)."""
+    import hashlib as _hl
+    payload = json.dumps(
+        [
+            [u.model_dump() for u in scenario.units],
+            [r.model_dump() for r in scenario.if_rules],
+            scenario.max_steps,
+            scenario.seed,
+        ],
+        sort_keys=True,
+    )
+    return _hl.sha256(payload.encode("utf-8")).hexdigest()[:12]
+
+
+def _run_id_for(scenario: SimulationScenario) -> str:
+    """Deterministic run ID derived from scenario_id + fingerprint."""
+    import hashlib as _hl
+    return f"RUN-{scenario.scenario_id}-{_scenario_fingerprint(scenario)}"
 
 
 def _load_scenario(path: Path) -> SimulationScenario:
@@ -111,6 +133,30 @@ def cmd_validate(args: argparse.Namespace) -> int:
             errors.append(f"{u.unit_id}: personnel_scenario < 0")
         if u.personnel_min > u.personnel_max:
             errors.append(f"{u.unit_id}: personnel_min > personnel_max")
+        # Movement order sanity: attack/retreat with a unit target should reference an existing unit
+        if u.order_target is not None:
+            if u.current_order not in ("attack", "march", "retreat"):
+                errors.append(f"{u.unit_id}: order_target set but current_order={u.current_order}")
+            elif u.order_target not in seen_ids and u.order_target not in {x.unit_id for x in scenario.units}:
+                errors.append(f"{u.unit_id}: order_target '{u.order_target}' not found in scenario units")
+
+    if scenario.grid is not None:
+        g = scenario.grid
+        if not isinstance(g.get("width"), int) or not isinstance(g.get("height"), int):
+            errors.append("grid requires integer 'width' and 'height'")
+        else:
+            rows = g.get("rows", [])
+            if len(rows) != g.get("height", -1):
+                errors.append(f"grid rows length {len(rows)} != height {g.get('height')}")
+            elif any(len(r) != g.get("width", -1) for r in rows):
+                errors.append("grid rows have inconsistent widths")
+            else:
+                valid = {t.value for t in TerrainType}
+                for r in rows:
+                    for c in r:
+                        if c not in valid:
+                            errors.append(f"grid cell '{c}' is not a valid TerrainType")
+                            break
 
     if errors:
         print("VALIDATION FAILED:", file=sys.stderr)
@@ -264,6 +310,30 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_batch(args: argparse.Namespace) -> int:
+    """Measure batch capacity across all scenarios."""
+    import json as _json
+    from pathlib import Path as _P
+    from war_sim.batch import measure_batch, print_batch_summary
+
+    scenarios_dir = _P(args.scenarios_dir) if args.scenarios_dir else None
+    runs_dir = _P(args.runs_dir) if args.runs_dir else None
+
+    report = measure_batch(
+        scenarios_dir=scenarios_dir,
+        runs_dir=runs_dir,
+        verify_determinism=not args.no_determinism,
+        verify_gis=not args.no_gis,
+    )
+
+    if args.json:
+        print(_json.dumps(report, indent=2, ensure_ascii=False))
+    else:
+        print_batch_summary(report)
+
+    return 0 if report["batch_summary"].get("failed", 0) == 0 else 1
+
+
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="war-sim",
@@ -300,6 +370,18 @@ def main(argv: List[str] | None = None) -> int:
     p_cmp.add_argument("run_a", help="Path to first run JSON")
     p_cmp.add_argument("run_b", help="Path to second run JSON")
     p_cmp.set_defaults(func=cmd_compare)
+
+    # batch
+    p_batch = sub.add_parser(
+        "batch",
+        help="Measure batch capacity across all scenarios (timing, determinism, GIS)",
+    )
+    p_batch.add_argument("--scenarios-dir", type=str, default=None)
+    p_batch.add_argument("--runs-dir", type=str, default=None)
+    p_batch.add_argument("--no-determinism", action="store_true", help="Skip determinism replay check")
+    p_batch.add_argument("--no-gis", action="store_true", help="Skip GIS export verification")
+    p_batch.add_argument("--json", action="store_true", help="Output raw JSON report")
+    p_batch.set_defaults(func=cmd_batch)
 
     args = parser.parse_args(argv)
     return args.func(args)

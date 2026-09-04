@@ -55,7 +55,7 @@ def evaluate_condition(
     loss_match = re.match(r"^loss_rate\(([\w-]+)\)\s*(>=|<=|>|<|==)\s*([0-9.]+)$", expr)
     if loss_match:
         uid, op, val_str = loss_match.groups()
-        if uid in units and uid in initial_personnel and initial_personnel[uid] > 0:
+        if uid in units and initial_personnel.get(uid, 0) > 0:
             lost = max(0, initial_personnel[uid] - units[uid].personnel_scenario)
             rate = lost / initial_personnel[uid]
             val = float(val_str)
@@ -104,6 +104,12 @@ def apply_rule_actions(
 
             if act.action_type == "set_order":
                 unit.current_order = str(act.value)
+                # Support order targets: value may be "march:UNIT-B" (attack/retreat same form)
+                if ":" in str(act.value):
+                    unit.current_order, tgt = str(act.value).split(":", 1)
+                    unit.order_target = tgt or None
+                elif act.extra_payload.get("target"):
+                    unit.order_target = str(act.extra_payload["target"])
             elif act.action_type == "set_supply":
                 unit.supply_level = max(0.0, min(1.0, float(act.value)))
             elif act.action_type == "modify_morale":

@@ -47,6 +47,7 @@ class UnitState(BaseModel):
     
     # Orders and provenance
     current_order: str = "hold"
+    order_target: Optional[str] = None  # unit_id of target for attack/march/retreat orders
     provenance_ids: List[str] = Field(default_factory=list)
     assumption_ids: List[str] = Field(default_factory=list)
 
