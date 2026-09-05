@@ -15,10 +15,11 @@
     "E11": "passed (batch runner, capacity metrics, movement terrain integration, 50/50 tests pass)",
     "E12": "passed (grid maneuver engagement + retreat-edge, batch if_rules/grid loader fix, GUJU-1019 grid validation scenario, 61/61 tests pass)",
     "E13": "passed (grid what-if delayed flank shock, compare-based sensitivity verification, 64/64 tests pass)",
-    "E14": "passed (elevation->terrain grid pipeline core + DEM GeoTIFF CLI wrapper with rasterio, 73/73 tests pass)"
+    "E14": "passed (elevation->terrain grid pipeline core + DEM GeoTIFF CLI wrapper with rasterio, 73/73 tests pass)",
+    "E15": "passed (Task7 ID hardening: run_id 12-hex deterministic, batch report microsecond timestamps, 77/77 tests pass)"
   },
-  "current_task": "E14",
-  "last_completed_task": "E14",
+  "current_task": "E15",
+  "last_completed_task": "E15",
   "status": "ENGINE_RUNNABLE",
   "blocked_reason": null,
   "environment": {

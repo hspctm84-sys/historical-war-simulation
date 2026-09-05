@@ -309,7 +309,10 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
     # Compute deterministic run hash
     payload_dump = json.dumps([e.model_dump() for e in events], sort_keys=True)
     r_hash = hashlib.sha256(payload_dump.encode("utf-8")).hexdigest()
-    run_id = f"RUN-{scenario.scenario_id}-{r_hash[:8]}"
+    # Task 7 hardening: 12 hex chars (48-bit) content-addressed suffix. The ID
+    # stays fully deterministic for replay verification; only the collision
+    # margin grows (2^32 -> 2^48 distinct event streams).
+    run_id = f"RUN-{scenario.scenario_id}-{r_hash[:12]}"
 
     return SimulationRunResult(
         run_id=run_id,

@@ -244,7 +244,10 @@ def measure_batch(
 
     # Write batch report
     runs_dir.mkdir(parents=True, exist_ok=True)
-    batch_ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    # Task 7 hardening: microsecond-resolution timestamp. The observed collision
+    # (two BATCH_REPORT files written within the same second by rapid/looped
+    # invocations) silently overwrote reports; %f removes that risk.
+    batch_ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
     batch_path = runs_dir / f"BATCH_REPORT_{batch_ts}.json"
     batch_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     report["batch_report_path"] = str(batch_path)
