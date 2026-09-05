@@ -1,0 +1,92 @@
+[
+  {
+    "source_id": "SRC-GORYEOSA-GANGGAMCHAN-01",
+    "corpus": "goryeosa",
+    "title": "高麗史 卷第九十四 列傳第七 康兆 附 甘磘昌",
+    "locator": "Goryeosa vol.94, Gang Gam-chan biography, Xianzong 10 (1019) 2nd month entry",
+    "url": "https://histori.go.kr (sillok/goryeosa DB search: 龜州)",
+    "excerpt": "Descriptive locator (verbatim classical text pending source verification): records the decisive Goryeo victory over the Khitan at Guju, the annihilation of the retreating column, and Gang Gam-chan's command. Personnel figures in this record are range-bounded claims, not point values.",
+    "certainty": "PROBABLE"
+  },
+  {
+    "source_id": "SRC-GORYEOSA-KIMZONGHYEON-01",
+    "corpus": "goryeosa",
+    "title": "高麗史 金宗悳傳 (flanking cavalry action at Guju)",
+    "locator": "Goryeosa biographies section, Guju 1019 engagement entries",
+    "url": "https://histori.go.kr (search: 金宗 龜州)",
+    "excerpt": "Descriptive locator: cavalry flank/rear action contributing to the Khitan collapse at Guju. Exact unit strength and timing are SIMULATION_ASSUMPTION in scenario modeling.",
+    "certainty": "POSSIBLE"
+  },
+  {
+    "source_id": "SRC-LIAOSHI-XIAOPAIYA-01",
+    "corpus": "liaoshi",
+    "title": "遼史 蕭排押傳 / 聖宗朝 伐高麗 entries",
+    "locator": "Liaoshi Xiao Baiya biography + Shengzong Veritable Records, Kaiji 8-9 (1019)",
+    "url": "https://histori.go.kr or ICHB (search: 蕭排押)",
+    "excerpt": "Descriptive locator: Khitan side record of the 3rd invasion's failure and Xiao Baiya's escape; casualty figures disputed against Goryeo claims (contradiction candidate CONTRA-GUJU-CASUALTY).",
+    "certainty": "DISPUTED"
+  },
+  {
+    "source_id": "SRC-NANJUNG-ILGI-15920708",
+    "corpus": "sillok",
+    "title": "亂中日記 宣祖25年 7月8日 (한산도대첩)",
+    "locator": "Nanjung Ilgi, Seonjo 25 (1592) 7th month 8th day entry",
+    "url": "https://sillok.history.go.kr (search: 閑山島)",
+    "excerpt": "Descriptive locator: Yi Sun-sin's own account of the Battle of Hansando victory and aftermath. Verbatim text pending on-demand fetch verification.",
+    "certainty": "PROBABLE"
+  },
+  {
+    "source_id": "SRC-SEONGHO-YEOJI-GUJU",
+    "corpus": "seongho",
+    "title": "星湖僿說 (성호사설) 世事門 龜州大捷 論",
+    "locator": "Seongho Sasol, Affairs section, Guju commentary",
+    "url": "https://db.itkc.or.kr (ICHB; no public API - human-run session only)",
+    "excerpt": "Descriptive locator: later scholarly commentary on why the Guju victory was strategically decisive. Secondary source (SCHOLARLY_RECONSTRUCTION class).",
+    "certainty": "POSSIBLE"
+  },
+  {
+    "source_id": "SRC-IMJIN-JANGCHO-HANSAN",
+    "corpus": "imjin_record",
+    "title": "壬辰狀 (이순신 전란 보고서) 한산도 대첩 조",
+    "locator": "Imjin Jangcho, Hansando victory report section",
+    "url": "https://sillok.history.go.kr (search: 閑山島 狀)",
+    "excerpt": "Descriptive locator: Yi Sun-sin's official war report on the Hansando engagement; tactical formation details are range-bounded claims.",
+    "certainty": "PROBABLE"
+  },
+  {
+    "source_id": "SRC-WAKIZAKA-KI-01",
+    "corpus": "japan_record",
+    "title": "脇坂安治 관련 군기/왜란 기록 (Wakizaka fleet records)",
+    "locator": "Japanese-side records on the Wakizaka squadron at Hansando (1592)",
+    "url": "https://db.itkc.or.kr or national archives (human-run session only)",
+    "excerpt": "Descriptive locator: Japanese-side fleet composition and losses at Hansando; figures disputed against Korean records (contradiction candidate CONTRA-HANSAN-LOSSES).",
+    "certainty": "DISPUTED"
+  },
+  {
+    "source_id": "SRC-SILLOK-159207",
+    "corpus": "sillok",
+    "title": "宣祖實錄 25年 7月 (한산도 승전 보고)",
+    "locator": "Seonjo Sillok, Seonjo 25 (1592) 7th month entries",
+    "url": "https://sillok.history.go.kr (SillokTypeSCode=J, search: 閑山島)",
+    "excerpt": "Descriptive locator: court record of victory reports following Hansando; verbatim text available via SillokAdapter on-demand fetch.",
+    "certainty": "VERIFIED"
+  },
+  {
+    "source_id": "SRC-NANJUNG-ILGI-01",
+    "corpus": "imjin_record",
+    "title": "亂中日記 (Nanjung Ilgi) — Hansando campaign entries",
+    "locator": "Nanjung Ilgi, Seonjo 25 (1592) naval campaign section",
+    "url": "https://sillok.history.go.kr (search: 亂中日記)",
+    "excerpt": "Descriptive locator: Yi Sun-sin's war diary, general Hansando campaign references (demo scenario citation).",
+    "certainty": "PROBABLE"
+  },
+  {
+    "source_id": "SRC-JAPAN-WAR-RECORD-01",
+    "corpus": "japan_record",
+    "title": "일본 측 왜란 수군 기록 (Japanese-side naval war records)",
+    "locator": "Japanese fleet records of the 1592 western campaign (title pending verification)",
+    "url": "human-run session only (no public API)",
+    "excerpt": "Descriptive locator: Japanese-side account placeholder pending source verification; figures DISPUTED against Korean records.",
+    "certainty": "UNKNOWN"
+  }
+]
