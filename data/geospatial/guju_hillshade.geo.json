@@ -1,0 +1,11 @@
+{
+  "crs": "EPSG:4326",
+  "lon_min": 125.0,
+  "lon_max": 125.6,
+  "lat_min": 39.7,
+  "lat_max": 40.3,
+  "cell_km": 0.1,
+  "row0_is_north": true,
+  "width": 512,
+  "height": 663
+}

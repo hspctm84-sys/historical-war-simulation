@@ -16,10 +16,11 @@
     "E12": "passed (grid maneuver engagement + retreat-edge, batch if_rules/grid loader fix, GUJU-1019 grid validation scenario, 61/61 tests pass)",
     "E13": "passed (grid what-if delayed flank shock, compare-based sensitivity verification, 64/64 tests pass)",
     "E14": "passed (elevation->terrain grid pipeline core + DEM GeoTIFF CLI wrapper with rasterio, 73/73 tests pass)",
-    "E15": "passed (real Copernicus DEM -> georeferenced Guju grid, cell_km movement scaling, DEM validation scenario, 84/84 tests pass)"
+    "E15": "passed (real Copernicus DEM -> georeferenced Guju grid, cell_km movement scaling, DEM validation scenario, 84/84 tests pass)",
+    "E16": "passed (terrain viz data pipeline: 100m hillshade PNG, 100m-interval contour GeoJSON, 1km elevation matrix for 3D; nanmedian hole-fill bug fixed by tests; 90/90 tests pass)"
   },
-  "current_task": "E15",
-  "last_completed_task": "E15",
+  "current_task": "E16",
+  "last_completed_task": "E16",
   "status": "ENGINE_RUNNABLE",
   "blocked_reason": null,
   "environment": {
