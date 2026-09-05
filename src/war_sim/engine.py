@@ -138,6 +138,14 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
     if dist < 1e-6:
         return
 
+    # Grid scale: km per cell (default 1.0 preserves legacy km==cell semantics).
+    try:
+        cell_km = float(grid.get("cell_km", 1.0))
+    except (TypeError, ValueError):
+        cell_km = 1.0
+    if cell_km <= 0:
+        cell_km = 1.0
+
     terrain = _terrain_at(grid, unit.position_x, unit.position_y)
     t_cost = _terrain_multiplier(terrain, unit.mobility_class)
     max_km = KM_PER_STEP_BY_MOBILITY.get(unit.mobility_class.value, 24.0)
@@ -146,7 +154,9 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
     if unit.supply_level < 0.3:
         eff *= 0.4 + 2.0 * unit.supply_level
     eff *= max(0.2, 1.0 - 0.5 * unit.fatigue)
-    km = min(eff, dist)
+    # Convert the km budget into grid cells for this step.
+    eff_cells = eff / cell_km
+    km = min(eff_cells, dist)
     nx = unit.position_x + (dx / dist) * km
     ny = unit.position_y + (dy / dist) * km
     unit.position_x = round(nx, 3)
@@ -156,12 +166,13 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
             step=step_index,
             event_type="movement",
             description=(
-                f"{unit.unit_id} moved {round(km, 2)} km toward {target_label} "
+                f"{unit.unit_id} moved {round(km * cell_km, 2)} km toward {target_label} "
                 f"on {terrain.value} (cost {t_cost}) -> ({unit.position_x}, {unit.position_y})"
             ),
             payload={
                 "unit_id": unit.unit_id,
-                "km_moved": round(km, 3),
+                "km_moved": round(km * cell_km, 3),
+                "cells_moved": round(km, 3),
                 "terrain": terrain.value,
                 "terrain_cost": t_cost,
                 "target": target_label,
@@ -244,11 +255,17 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
         #    across processes regardless of PYTHONHASHSEED.
         if scenario.grid:
             try:
-                engagement_radius = max(
+                engagement_radius_km = max(
                     0.0, float(scenario.grid.get("engagement_radius_km", ENGAGEMENT_RADIUS_KM))
                 )
             except (TypeError, ValueError):
-                engagement_radius = ENGAGEMENT_RADIUS_KM
+                engagement_radius_km = ENGAGEMENT_RADIUS_KM
+            try:
+                cell_km_eng = max(0.001, float(scenario.grid.get("cell_km", 1.0)))
+            except (TypeError, ValueError):
+                cell_km_eng = 1.0
+            # Positions are in grid cells; convert the km radius to cells.
+            engagement_radius = engagement_radius_km / cell_km_eng
         else:
             engagement_radius = 0.0
 

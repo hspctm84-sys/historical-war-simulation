@@ -19,3 +19,6 @@ runs/
 .secrets
 auth.json
 token.json
+
+# Raw DEM rasters (regenerable from URLs in Issue #31 T4)
+data/geospatial/*.tif
