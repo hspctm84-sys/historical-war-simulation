@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>역사 전쟁 시뮬레이션: 귀주대첩(1019) 전술 인터랙티브 뷰어</title>
+<title>역사 전쟁 시뮬레이션: 귀주대첩(1019) 군대형 전술 지도</title>
 <style>
   :root {
     --bg-dark: #07090e;
-    --panel-bg: #0f172a;
-    --card-bg: #1e293b;
-    --border-color: #334155;
+    --panel-bg: #0d131f;
+    --card-bg: #162032;
+    --border-color: #2a3952;
     --accent-blue: #38bdf8;
     --accent-blue-deep: #0284c7;
     --accent-red: #f87171;
@@ -29,74 +29,128 @@
     flex-direction: column;
     overflow: hidden;
   }
+
+  /* RTK13 Style Header with Tug-of-War Command Bar */
   header {
-    background: var(--panel-bg);
-    border-bottom: 2px solid var(--border-color);
-    padding: 8px 20px;
+    background: linear-gradient(180deg, #111827 0%, #0b0f19 100%);
+    border-bottom: 2px solid #3b4252;
+    padding: 6px 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 60px;
+    height: 72px;
   }
-  .logo-box {
+  .rtk-bar-container {
+    flex: 1;
+    max-width: 780px;
+    margin: 0 auto;
     display: flex;
     align-items: center;
     gap: 12px;
   }
-  .logo-title {
-    font-size: 1.15rem;
+  .commander-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .commander-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-weight: 800;
-    letter-spacing: -0.02em;
+    font-size: 1.1rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.6);
   }
-  .logo-title span { color: var(--accent-gold); }
-  .scenario-badge {
-    background: #0284c720;
-    border: 1px solid var(--accent-blue);
-    padding: 4px 12px;
-    border-radius: 6px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--accent-blue);
+  .commander-avatar.goryeo {
+    background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
+    border-color: #38bdf8;
+    color: #fff;
   }
-  .top-stats {
+  .commander-avatar.khitan {
+    background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%);
+    border-color: #f87171;
+    color: #fff;
+  }
+  .commander-info {
     display: flex;
-    align-items: center;
-    gap: 20px;
+    flex-direction: column;
   }
-  .stat-pill {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: #1e293b;
-    padding: 5px 14px;
-    border-radius: 6px;
-    border: 1px solid var(--border-color);
-    font-size: 0.85rem;
+  .commander-name {
+    font-size: 0.92rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
   }
-  .stat-pill strong { font-family: monospace; font-size: 0.95rem; }
-  .stat-pill.goryeo strong { color: var(--accent-blue); }
-  .stat-pill.khitan strong { color: var(--accent-red); }
+  .commander-troops {
+    font-family: monospace;
+    font-size: 1.05rem;
+    font-weight: 800;
+  }
+  .commander-troops.goryeo { color: var(--accent-blue); }
+  .commander-troops.khitan { color: var(--accent-red); }
 
-  .narrative-banner {
-    background: linear-gradient(90deg, #1e293b 0%, #0f172a 100%);
-    border-bottom: 1px solid var(--border-color);
-    padding: 10px 24px;
+  .tug-war-track {
+    flex: 1;
+    height: 18px;
+    background: #1f293d;
+    border: 2px solid #475569;
+    border-radius: 9px;
+    overflow: hidden;
+    display: flex;
+    position: relative;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
+  }
+  .tug-war-fill-goryeo {
+    height: 100%;
+    background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
+    transition: width 0.35s ease;
+  }
+  .tug-war-fill-khitan {
+    height: 100%;
+    background: linear-gradient(90deg, #f87171 0%, #dc2626 100%);
+    transition: width 0.35s ease;
+  }
+  .clash-icon {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 26px;
+    height: 26px;
+    background: #000;
+    border: 2px solid var(--accent-gold);
+    border-radius: 50%;
     display: flex;
     align-items: center;
-    gap: 15px;
+    justify-content: center;
+    font-size: 13px;
+    box-shadow: 0 0 10px var(--accent-gold);
+    z-index: 5;
+    transition: left 0.35s ease;
+  }
+
+  /* Narrative Banner */
+  .narrative-banner {
+    background: linear-gradient(90deg, #162032 0%, #0d131f 100%);
+    border-bottom: 1px solid var(--border-color);
+    padding: 8px 24px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
   }
   .narrative-tag {
     background: var(--accent-gold);
     color: #000;
     font-weight: 800;
-    font-size: 0.78rem;
-    padding: 3px 8px;
+    font-size: 0.76rem;
+    padding: 2px 8px;
     border-radius: 4px;
     white-space: nowrap;
-    text-transform: uppercase;
   }
   .narrative-text {
-    font-size: 0.92rem;
+    font-size: 0.9rem;
     font-weight: 600;
     color: #f1f5f9;
     flex: 1;
@@ -105,13 +159,13 @@
   .main-layout {
     flex: 1;
     display: grid;
-    grid-template-columns: 1fr 400px;
+    grid-template-columns: 1fr 390px;
     grid-template-rows: 1fr;
     overflow: hidden;
   }
   .map-container {
     position: relative;
-    background: #05070a;
+    background: #06080d;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -122,54 +176,54 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 15px;
+    padding: 12px;
     overflow: auto;
   }
   canvas {
-    background: #1a2234;
-    border: 2px solid #3b4b66;
+    background: #1c2738;
+    border: 2px solid #334560;
     border-radius: 8px;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.85);
   }
+
+  /* Military Legend */
   .legend {
     position: absolute;
-    top: 25px;
-    left: 25px;
-    background: rgba(15, 23, 42, 0.9);
+    top: 20px;
+    left: 20px;
+    background: rgba(13, 19, 31, 0.92);
     backdrop-filter: blur(8px);
     border: 1px solid var(--border-color);
-    padding: 8px 14px;
+    padding: 7px 12px;
     border-radius: 6px;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     display: flex;
     gap: 12px;
     z-index: 10;
   }
-  .legend-item { display: flex; align-items: center; gap: 6px; }
-  .legend-box { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.2); }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-box { width: 11px; height: 11px; border-radius: 2px; }
 
+  /* Controls */
   .controls-bar {
     background: var(--panel-bg);
     border-top: 1px solid var(--border-color);
-    padding: 12px 24px;
+    padding: 10px 24px;
     display: flex;
     align-items: center;
-    gap: 16px;
-    height: 68px;
+    gap: 14px;
+    height: 64px;
   }
   .btn {
     background: #1e293b;
     color: var(--text-primary);
     border: 1px solid var(--border-color);
-    padding: 7px 16px;
+    padding: 6px 14px;
     border-radius: 6px;
     cursor: pointer;
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     font-weight: 700;
     transition: all 0.2s;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
   }
   .btn:hover { background: #334155; border-color: var(--accent-blue); }
   .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
@@ -178,23 +232,24 @@
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
   }
   .slider-group input[type=range] {
     flex: 1;
-    height: 8px;
-    border-radius: 4px;
+    height: 6px;
+    border-radius: 3px;
     accent-color: var(--accent-blue);
     cursor: pointer;
   }
   .step-badge {
     font-family: monospace;
-    font-size: 1.05rem;
+    font-size: 1rem;
     color: var(--accent-gold);
-    min-width: 100px;
+    min-width: 90px;
     font-weight: 800;
   }
 
+  /* Sidebar */
   .sidebar {
     background: var(--panel-bg);
     border-left: 1px solid var(--border-color);
@@ -203,16 +258,16 @@
     overflow: hidden;
   }
   .sidebar-section {
-    padding: 16px;
+    padding: 14px;
     border-bottom: 1px solid var(--border-color);
   }
   .section-title {
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-muted);
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -221,15 +276,14 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    max-height: 360px;
+    max-height: 340px;
     overflow-y: auto;
   }
   .unit-card {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
     border-radius: 8px;
-    padding: 12px;
-    transition: transform 0.15s ease;
+    padding: 10px 12px;
   }
   .unit-card.goryeo { border-left: 5px solid var(--accent-blue); }
   .unit-card.khitan { border-left: 5px solid var(--accent-red); }
@@ -237,16 +291,15 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
-  .unit-name { font-size: 0.95rem; font-weight: 800; }
+  .unit-name { font-size: 0.92rem; font-weight: 800; }
   .unit-order-tag {
     font-size: 0.72rem;
     font-weight: 700;
-    padding: 3px 8px;
+    padding: 2px 7px;
     border-radius: 4px;
     font-family: monospace;
-    text-transform: uppercase;
   }
   .unit-order-tag.attack { background: #dc262625; color: var(--accent-red); border: 1px solid #dc2626; }
   .unit-order-tag.march { background: #0284c725; color: var(--accent-blue); border: 1px solid #0284c7; }
@@ -256,74 +309,87 @@
   .metrics-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 6px 14px;
-    font-size: 0.82rem;
+    gap: 5px 12px;
+    font-size: 0.8rem;
   }
   .metric-item { display: flex; justify-content: space-between; }
   .metric-val { font-family: monospace; font-weight: 700; color: #f1f5f9; }
   .progress-wrap {
     margin-top: 6px;
-    background: #0f172a;
-    height: 6px;
+    background: #0b0f19;
+    height: 5px;
     border-radius: 3px;
     overflow: hidden;
   }
-  .progress-bar { height: 100%; border-radius: 3px; transition: width 0.3s; }
+  .progress-bar { height: 100%; border-radius: 3px; }
   .progress-bar.blue { background: var(--accent-blue); }
   .progress-bar.red { background: var(--accent-red); }
 
   .event-feed {
     flex: 1;
-    padding: 14px;
+    padding: 12px;
     overflow-y: auto;
     font-family: monospace;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    background: #07090e;
+    gap: 7px;
+    background: #06090f;
   }
   .event-entry {
-    padding: 8px 10px;
-    border-radius: 6px;
-    background: #111827;
-    border-left: 3px solid #475569;
-    line-height: 1.45;
+    padding: 7px 9px;
+    border-radius: 5px;
+    background: #101624;
+    border-left: 3px solid #334560;
+    line-height: 1.4;
   }
-  .event-entry.combat { border-left-color: var(--accent-red); background: #1e151a; }
-  .event-entry.rule { border-left-color: var(--accent-gold); background: #1f1a12; }
-  .event-entry.move { border-left-color: var(--accent-blue); background: #0f1b29; }
-  .event-step-badge { color: var(--accent-gold); font-weight: 800; margin-right: 6px; }
+  .event-entry.combat { border-left-color: var(--accent-red); background: #1c1418; }
+  .event-entry.rule { border-left-color: var(--accent-gold); background: #1c1810; }
+  .event-entry.move { border-left-color: var(--accent-blue); background: #0d1726; }
 </style>
 </head>
 <body>
 
 <header>
-  <div class="logo-box">
-    <div class="logo-title">⚔️ 귀주대첩 <span>Tactical Replay</span></div>
-    <div class="scenario-badge">고려군(강감찬) vs 거란군(소배압) 1019년 2월 1일</div>
+  <div style="min-width: 140px;">
+    <div style="font-size:0.75rem; color:var(--text-muted); font-weight:bold;">HISTORICAL WAR SIM</div>
+    <div style="font-size:1.05rem; font-weight:800; color:var(--accent-gold);">귀주대첩 (1019)</div>
   </div>
-  <div class="top-stats">
-    <div class="stat-pill goryeo">
-      <span>고려군 총병력:</span>
-      <strong id="topGoryeoPers">160,000</strong>
+
+  <!-- RTK13 Tug of War Faction Bar -->
+  <div class="rtk-bar-container">
+    <div class="commander-badge">
+      <div class="commander-avatar goryeo">姜</div>
+      <div class="commander-info">
+        <div class="commander-name">고려 도원수 강감찬</div>
+        <div class="commander-troops goryeo" id="topGoryeoPers">160,000</div>
+      </div>
     </div>
-    <div class="stat-pill khitan">
-      <span>거란군 총병력:</span>
-      <strong id="topKhitanPers">100,000</strong>
+
+    <div class="tug-war-track">
+      <div class="tug-war-fill-goryeo" id="tugGoryeoFill" style="width: 61.5%;"></div>
+      <div class="tug-war-fill-khitan" id="tugKhitanFill" style="width: 38.5%;"></div>
+      <div class="clash-icon" id="clashIcon" style="left: 61.5%;">⚔️</div>
     </div>
-    <div>
-      <input type="file" id="fileInput" accept=".json" style="display:none">
-      <button class="btn" onclick="document.getElementById('fileInput').click()">📂 Run JSON 열기</button>
+
+    <div class="commander-badge" style="flex-direction: row-reverse; text-align: right;">
+      <div class="commander-avatar khitan">蕭</div>
+      <div class="commander-info">
+        <div class="commander-name">거란 대장군 소배압</div>
+        <div class="commander-troops khitan" id="topKhitanPers">100,000</div>
+      </div>
     </div>
+  </div>
+
+  <div style="min-width: 130px; text-align: right;">
+    <input type="file" id="fileInput" accept=".json" style="display:none">
+    <button class="btn" onclick="document.getElementById('fileInput').click()">📂 Run JSON</button>
   </div>
 </header>
 
 <div class="narrative-banner">
-  <div class="narrative-tag" id="narrativePhase">PHASE 1 : 포진 및 대치</div>
-  <div class="narrative-text" id="narrativeText">
-    고려 본대(강감찬) 15만 군세가 귀주 평원에 배수진 포진. 북방 구릉지에 김종현의 1만 철기대 매복. 거란 본대(소배압) 10만이 남방 대로를 통해 진입.
-  </div>
+  <div class="narrative-tag" id="narrativePhase">PHASE 1</div>
+  <div class="narrative-text" id="narrativeText">전황 로딩 중...</div>
 </div>
 
 <div class="main-layout">
@@ -365,8 +431,8 @@
       <div class="units-list" id="unitsList"></div>
     </div>
 
-    <div class="section-title" style="padding: 14px 16px 0 16px; margin-bottom: 0;">
-      <span>Tactical Combat Feed (전술·교전 이벤트 로그)</span>
+    <div class="section-title" style="padding: 12px 14px 0 14px; margin-bottom: 0;">
+      <span>Tactical Combat Feed (전황 이벤트)</span>
       <span id="eventCountBadge" style="color:var(--accent-gold)">0건</span>
     </div>
     <div class="event-feed" id="eventFeed"></div>
@@ -389,47 +455,45 @@ const btnPlay = document.getElementById('btnPlay');
 const unitsList = document.getElementById('unitsList');
 const eventFeed = document.getElementById('eventFeed');
 
-// Narrative per step for Battle of Guju
 const NARRATIVES = {
   0: {
     phase: "초기 배치 (대치)",
-    text: "강감찬의 고려 본대(15만)가 귀주성 동쪽 평원에 배수진을 치고 포진. 김종현의 정예 철기병 1만이 북방 구릉지에 은폐 매복. 소배압의 거란 본대(10만)가 남방 대로를 따라 북상하여 귀주 평원 진입."
+    text: "강감찬 고려 본대(15만) 배수진 포진. 김종현 1만 정예 철기대 북방 구릉 매복. 소배압 거란 본대(10만) 남방 대로 진입."
   },
   1: {
     phase: "선봉 격돌 (제1일)",
-    text: "고려 본대와 거란 기병군이 귀주 평원 중앙(21.0, 14.1)에서 정면 격돌! 거란군이 격렬한 기마 돌격을 감행했으나 고려 중보병 방진에 저지되어 54,807명 사상. 고려군 3,941명 손실."
+    text: "귀주 평원 중앙(21.0, 14.1)에서 양군 선봉 격돌! 거란 기병 돌격이 고려 방진에 저지되어 54,807명 대파. 고려군 3,941명 손실."
   },
   2: {
-    phase: "중앙 호각세 (제2일)",
-    text: "양군이 한 치의 양보도 없이 치열한 백병전 지속. 거란군 누적 사상자 8만 돌파(잔여 1.8만). 김종현 철기대가 북방에서 전속으로 전장을 향해 남하 기동."
+    phase: "중앙 결전 (제2일)",
+    text: "치열한 정면 백병전 지속. 거란군 누적 사상자 8만 돌파(잔여 1.8만). 김종현 철기대 전장을 향해 남하 개시."
   },
   3: {
-    phase: "기상 급변 & 퇴각 (제3일)",
-    text: "갑자기 남풍(南風)이 거세게 불어와 거란군 정면을 향해 모래바람과 비바람이 몰아침! 고려군 궁수대가 순풍을 타고 화살을 쏟아붓자 거란군 전열 붕괴, 동경 협곡(동쪽)으로 패주 시작."
+    phase: "기상 급변 & 패주 (제3일)",
+    text: "남풍(南風)으로 바람이 반전되어 고려군 화살 쇄도! 거란군 전열 와해, 동경 협곡(동쪽)으로 총퇴각 시작."
   },
   4: {
     phase: "동경 협곡 추격전 (제4일)",
-    text: "소배압의 거란 패잔병이 동경 협곡 동쪽 경계(47.0, 14.1)를 향해 총퇴각. 강감찬의 고려 본대와 김종현 철기대가 전속력으로 배후를 맹렬히 추격."
+    text: "소배압 거란 패잔병 동경 협곡(47.0, 14.1)으로 도주. 고려 본대 및 김종현 철기대 맹렬 추격."
   },
   5: {
     phase: "철기병 배후 급습 (제5일)",
-    text: "김종현의 1만 철기대가 동경 협곡 퇴로를 앞질러 거란군 배후를 덮침! 거란군 7,232명만 남고 퇴로가 완벽히 봉쇄됨."
+    text: "김종현 1만 철기대가 동경 협곡 퇴로를 앞질러 거란군 배후 급습! 거란군 7,232명 포위 봉쇄."
   },
   6: {
     phase: "포위 섬멸전 (제6일)",
-    text: "고려군 양면 포위망 속에서 거란군 와해. 협곡과 석천(石川) 계곡에 거란군 익사자와 전사자가 메워지며 잔여 병력 2,893명으로 격감."
+    text: "고려군 양면 포위망 속에서 거란군 와해. 석천(石川) 계곡이 거란군 전사자로 메워지며 잔여 2,893명 격감."
   },
   7: {
     phase: "잔당 소탕 (제7일)",
-    text: "거란군 지휘체계 완전 붕괴. 고려 철기대의 지속적인 섬멸전으로 거란군 잔존 병력 1,158명."
+    text: "거란군 지휘체계 완전 붕괴. 고려 철기대 소탕전으로 거란군 잔존 1,158명."
   },
   8: {
     phase: "귀주대첩 종결 (완전 승리)",
-    text: "거란 10만 대군 중 생존자 464명(99.5% 전멸). 소배압은 갑옷을 버리고 간신히 탈출. 고려의 압도적 대승으로 26년간 이어진 거란의 고려 침공 종식!"
+    text: "거란 10만 대군 중 생존자 464명(99.5% 전멸). 소배압 패주 탈출. 고려의 역사적 대승으로 여요전쟁 종식!"
   }
 };
 
-// Accurate terrain colors
 const TERRAIN_COLORS = {
   'mountain': '#475569',
   'hills': '#a16207',
@@ -443,10 +507,12 @@ const TERRAIN_COLORS = {
 };
 
 let unitStatesByStep = [];
+let casualtiesByStep = [];
 
 function parseUnitStates() {
   const maxSteps = scenario.max_steps || run.completed_steps || 8;
   unitStatesByStep = [];
+  casualtiesByStep = [];
   
   let currentUnits = {};
   scenario.units.forEach(u => {
@@ -462,22 +528,21 @@ function parseUnitStates() {
     };
   });
   unitStatesByStep.push(JSON.parse(JSON.stringify(currentUnits)));
+  casualtiesByStep.push([]);
 
   for (let s = 1; s <= maxSteps; s++) {
     const stepEvents = (run.events || []).filter(e => e.step === s);
+    let stepCas = [];
+
     stepEvents.forEach(e => {
       const p = e.payload || {};
       const uid = p.unit_id;
 
-      // 1. Movement Event
       if (e.event_type === 'movement' && p.new_position && currentUnits[uid]) {
         currentUnits[uid].pos_x = p.new_position[0];
         currentUnits[uid].pos_y = p.new_position[1];
         currentUnits[uid].path.push([p.new_position[0], p.new_position[1]]);
-      }
-
-      // 2. Combat Engagement Event
-      else if (e.event_type === 'combat_engagement') {
+      } else if (e.event_type === 'combat_engagement') {
         const al = p.attacker_loss || {};
         const dl = p.defender_loss || {};
 
@@ -488,6 +553,7 @@ function parseUnitStates() {
           u.losses += lost;
           if (al.morale_delta !== undefined) u.morale = Math.max(0, Math.min(1.0, (u.morale || 1.0) + al.morale_delta));
           if (al.routed) u.order = 'routed';
+          if (lost > 0) stepCas.push({ unit_id: al.unit_id, lost: lost, x: u.pos_x, y: u.pos_y });
         }
         if (dl.unit_id && currentUnits[dl.unit_id]) {
           const u = currentUnits[dl.unit_id];
@@ -496,20 +562,15 @@ function parseUnitStates() {
           u.losses += lost;
           if (dl.morale_delta !== undefined) u.morale = Math.max(0, Math.min(1.0, (u.morale || 1.0) + dl.morale_delta));
           if (dl.routed) u.order = 'routed';
+          if (lost > 0) stepCas.push({ unit_id: dl.unit_id, lost: lost, x: u.pos_x, y: u.pos_y });
         }
-      }
-
-      // 3. Rule Triggered Event
-      else if (e.event_type === 'rule_triggered') {
+      } else if (e.event_type === 'rule_triggered') {
         if (p.rule_id && p.rule_id.includes('ROUT')) {
           if (currentUnits['UNIT-LIAO-KHITAN-MAIN']) {
             currentUnits['UNIT-LIAO-KHITAN-MAIN'].order = 'routed';
           }
         }
-      }
-
-      // 4. Logistics Delta Event
-      else if (e.event_type === 'logistics_delta' && currentUnits[uid]) {
+      } else if (e.event_type === 'logistics_delta' && currentUnits[uid]) {
         if (p.field_name && p.new_value !== undefined) {
           currentUnits[uid][p.field_name] = p.new_value;
         }
@@ -517,6 +578,7 @@ function parseUnitStates() {
     });
 
     unitStatesByStep.push(JSON.parse(JSON.stringify(currentUnits)));
+    casualtiesByStep.push(stepCas);
   }
 }
 
@@ -532,35 +594,59 @@ function renderMap() {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // 1. Draw Terrain Grid
+  // 1. Draw Terrain with Topographic Shading
   for (let r = 0; r < h; r++) {
     for (let c = 0; c < w; c++) {
       const t = rows[r][c];
       ctx.fillStyle = TERRAIN_COLORS[t] || '#334155';
       ctx.fillRect(c * cellW, r * cellH, cellW, cellH);
+
+      // Subtle Elevation / Texture
+      if (t === 'mountain') {
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.fillRect(c * cellW, r * cellH, cellW, cellH * 0.3);
+      } else if (t === 'road') {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 2]);
+        ctx.strokeRect(c * cellW + 1, r * cellH + 1, cellW - 2, cellH - 2);
+        ctx.setLineDash([]);
+      }
       
-      // subtle grid border
-      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.1)';
       ctx.lineWidth = 0.5;
       ctx.strokeRect(c * cellW, r * cellH, cellW, cellH);
     }
   }
 
-  // 2. Geographic Landmark Labels
+  // 2. Draw Guju Castle (Fortress Graphic)
+  const castX = 8 * cellW;
+  const castY = 8 * cellH;
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(castX - 24, castY - 14, 48, 28);
+  ctx.fillRect(castX - 24, castY - 14, 48, 28);
+
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText("🏰 귀주성 (龜州城)", castX, castY + 4);
+
+  // Tactical Landmark Labels
   ctx.save();
   ctx.font = 'bold 12px sans-serif';
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
   ctx.textAlign = 'center';
-  ctx.fillText("▲ 북방 산악지대 (방벽)", 24 * cellW, 3 * cellH);
-  ctx.fillText("🏰 귀주성 (龜州城)", 8 * cellW, 9 * cellH);
-  ctx.fillText("⚔️ 귀주 평원 (결전 중심지)", 22 * cellW, 12 * cellH);
-  ctx.fillText("=== 남방 군사대로 ===", 24 * cellW, 19.5 * cellH);
-  ctx.fillText("▶ 동경 협곡 패주로 (퇴로 차단지)", 42 * cellW, 12 * cellH);
+  ctx.fillText("▲ 북방 산악 능선 (고려군 배수진)", 24 * cellW, 3 * cellH);
+  ctx.fillText("⚔️ 귀주 평원 주 결전지", 21.5 * cellW, 11 * cellH);
+  ctx.fillText("=== 남방 군사대로 (거란군 침입로) ===", 24 * cellW, 19.5 * cellH);
+  ctx.fillText("▶ 동경 협곡 패주로 (퇴로 차단)", 42 * cellW, 12 * cellH);
   ctx.restore();
 
   const units = unitStatesByStep[currentStep] || {};
 
-  // 3. Draw Unit Movement Trails
+  // 3. Movement Trails
   Object.values(units).forEach(u => {
     if (!u.path || u.path.length < 2) return;
     ctx.save();
@@ -569,63 +655,83 @@ function renderMap() {
     for (let i = 1; i <= currentStep && i < u.path.length; i++) {
       ctx.lineTo((u.path[i][0] + 0.5) * cellW, (u.path[i][1] + 0.5) * cellH);
     }
-    ctx.strokeStyle = u.side === 'goryeo' ? 'rgba(56, 189, 248, 0.7)' : 'rgba(248, 113, 113, 0.7)';
+    ctx.strokeStyle = u.side === 'goryeo' ? 'rgba(56, 189, 248, 0.75)' : 'rgba(248, 113, 113, 0.75)';
     ctx.lineWidth = 3;
-    ctx.setLineDash([5, 5]);
+    ctx.setLineDash([4, 4]);
     ctx.stroke();
     ctx.restore();
   });
 
-  // 4. Draw Unit Tokens
+  // 4. Units (RTK13 Military Counter Style with Banners)
   Object.values(units).forEach(u => {
     const cx = (u.pos_x + 0.5) * cellW;
     const cy = (u.pos_y + 0.5) * cellH;
     const isGoryeo = u.side === 'goryeo';
-    const isDead = u.current_personnel <= 500;
 
-    // Engagement Radius Circle (2km)
+    // Circular Aura (RTK13 Style Unit Ring)
     ctx.beginPath();
     ctx.arc(cx, cy, cellW * 2.5, 0, Math.PI * 2);
     ctx.strokeStyle = isGoryeo ? 'rgba(56, 189, 248, 0.35)' : 'rgba(248, 113, 113, 0.35)';
-    ctx.setLineDash([4, 4]);
+    ctx.setLineDash([3, 3]);
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Unit Token Circle
-    const radius = Math.min(cellW, cellH) * 1.05;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fillStyle = isGoryeo ? (u.unit_id.includes('CAV') ? '#0ea5e9' : '#0284c7') : '#dc2626';
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = isGoryeo ? '#bae6fd' : '#fecaca';
-    ctx.stroke();
+    // Unit Token Box (Military Flag Counter)
+    const tokenW = cellW * 2.1;
+    const tokenH = cellH * 1.5;
+    ctx.save();
+    ctx.translate(cx - tokenW/2, cy - tokenH/2);
 
-    // Unit Icon & Text
-    ctx.fillStyle = '#ffffff';
+    // Box Body
+    ctx.fillStyle = isGoryeo ? '#0369a1' : (u.order === 'routed' ? '#991b1b' : '#b91c1c');
+    ctx.strokeStyle = isGoryeo ? '#7dd3fc' : '#fca5a5';
+    ctx.lineWidth = 2;
+    ctx.fillRect(0, 0, tokenW, tokenH);
+    ctx.strokeRect(0, 0, tokenW, tokenH);
+
+    // Left Officer Flag Emblem
+    ctx.fillStyle = isGoryeo ? '#0284c7' : '#dc2626';
+    ctx.fillRect(0, 0, tokenW * 0.38, tokenH);
+    ctx.strokeStyle = '#fff';
+    ctx.strokeRect(0, 0, tokenW * 0.38, tokenH);
+
+    ctx.fillStyle = '#fff';
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    
-    let label = '';
-    if (isGoryeo) {
-      label = u.unit_id.includes('CAV') ? '高·騎' : '高·本';
-    } else {
-      label = u.order === 'routed' ? '契·潰' : '契·本';
-    }
-    ctx.fillText(label, cx, cy - 4);
+    let flagChar = isGoryeo ? (u.unit_id.includes('CAV') ? '金' : '姜') : '蕭';
+    ctx.fillText(flagChar, (tokenW * 0.38)/2, tokenH/2);
 
+    // Right Personnel Text
+    ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
     const kCount = (u.current_personnel / 1000).toFixed(1) + 'k';
-    ctx.fillText(kCount, cx, cy + 9);
+    ctx.fillText(kCount, tokenW * 0.69, tokenH * 0.35);
 
-    // Rout effect
-    if (u.order === 'routed') {
-      ctx.fillStyle = '#ef4444';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.fillText('패주(ROUTED)', cx, cy - radius - 6);
-    }
+    // Order Badge
+    ctx.font = 'bold 8px sans-serif';
+    ctx.fillStyle = u.order === 'routed' ? '#fecaca' : '#fed7aa';
+    const orderTxt = u.order === 'routed' ? '패주' : (isGoryeo ? '진격' : '교전');
+    ctx.fillText(orderTxt, tokenW * 0.69, tokenH * 0.75);
+
+    ctx.restore();
+  });
+
+  // 5. Floating Casualty Indicators for Current Step
+  const stepCasualties = casualtiesByStep[currentStep] || [];
+  stepCasualties.forEach(cas => {
+    const cx = (cas.x + 0.5) * cellW;
+    const cy = (cas.y + 0.5) * cellH;
+    ctx.save();
+    ctx.fillStyle = '#ef4444';
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#000';
+    ctx.shadowBlur = 6;
+    ctx.fillText(`💥 -${cas.lost.toLocaleString()}`, cx, cy - 22);
+    ctx.restore();
   });
 }
 
@@ -655,7 +761,7 @@ function renderSidebar() {
         <div class="metric-item"><span>병력 잔존:</span><span class="metric-val">${u.current_personnel.toLocaleString()}</span></div>
         <div class="metric-item"><span>손실율:</span><span class="metric-val" style="color:${lossPct > 70 ? '#ef4444' : '#38bdf8'}">${lossPct}%</span></div>
         <div class="metric-item"><span>현재 위치:</span><span class="metric-val">(${u.pos_x.toFixed(1)}, ${u.pos_y.toFixed(1)})</span></div>
-        <div class="metric-item"><span>사기 수치:</span><span class="metric-val">${moralePct}%</span></div>
+        <div class="metric-item"><span>사기 게이지:</span><span class="metric-val">${moralePct}%</span></div>
       </div>
       <div class="progress-wrap">
         <div class="progress-bar ${isGoryeo ? 'blue' : 'red'}" style="width:${Math.max(2, 100 - lossPct)}%"></div>
@@ -664,8 +770,17 @@ function renderSidebar() {
     unitsList.appendChild(card);
   });
 
+  // Update RTK13 Tug of War Bar
   document.getElementById('topGoryeoPers').innerText = totalGoryeo.toLocaleString();
   document.getElementById('topKhitanPers').innerText = totalKhitan.toLocaleString();
+
+  const totalAll = totalGoryeo + totalKhitan;
+  const goryeoPct = totalAll > 0 ? (totalGoryeo / totalAll) * 100 : 50;
+  const khitanPct = totalAll > 0 ? 100 - goryeoPct : 50;
+
+  document.getElementById('tugGoryeoFill').style.width = goryeoPct + '%';
+  document.getElementById('tugKhitanFill').style.width = khitanPct + '%';
+  document.getElementById('clashIcon').style.left = goryeoPct + '%';
 
   // Update Narrative
   const n = NARRATIVES[currentStep] || { phase: `Step ${currentStep}`, text: "시뮬레이션 전개 중" };
@@ -684,7 +799,7 @@ function renderSidebar() {
 
     const div = document.createElement('div');
     div.className = `event-entry ${badgeClass}`;
-    div.innerHTML = `<span class="event-step-badge">[Step ${e.step}]</span> <strong>${e.event_type}</strong>: ${e.description || JSON.stringify(e.payload)}`;
+    div.innerHTML = `<span style="color:var(--accent-gold); font-weight:bold;">[Step ${e.step}]</span> <strong>${e.event_type}</strong>: ${e.description || JSON.stringify(e.payload)}`;
     eventFeed.appendChild(div);
   });
 }
@@ -753,7 +868,6 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
   reader.readAsText(file);
 });
 
-// Initialize
 parseUnitStates();
 updateStep(0);
 </script>
