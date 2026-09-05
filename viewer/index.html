@@ -489,6 +489,7 @@
       <button class="map-type-btn active" id="btnMapTopo" onclick="switchBaseMap('topo')">🗺️ 등고선 지형도</button>
       <button class="map-type-btn" id="btnMapSat" onclick="switchBaseMap('sat')">🛰️ 실측 위성지도</button>
       <button class="map-type-btn" id="btnMapDark" onclick="switchBaseMap('dark')">⬛ 군사 작전지도</button>
+      <button class="map-type-btn active" id="btnHillshade" onclick="toggleHillshade()" style="border-color:var(--accent-gold); color:var(--accent-gold);">🏔️ 음영기복(DEM) ON</button>
     </div>
 
     <div class="controls-bar">
@@ -497,7 +498,7 @@
       <button class="btn primary" id="btnPlay">▶ 자동 재생</button>
       <button class="btn" id="btnNext">다음 ▶</button>
       <div class="slider-group">
-        <input type="range" id="stepSlider" min="0" max="8" value="0">
+        <input type="range" id="stepSlider" min="0" max="16" value="0" step="1">
         <span class="step-badge" id="stepDisplay">Step 0 / 8</span>
       </div>
       <select class="btn" id="speedSelect">
@@ -590,6 +591,28 @@ const tileLayers = {
 
 tileLayers.topo.addTo(map);
 
+// Copernicus Hillshade Overlay (GLO-30 Georeferenced)
+const hillshadeBounds = [[39.7, 125.0], [40.3, 125.6]];
+const hillshadeLayer = L.imageOverlay('../data/geospatial/guju_hillshade.png', hillshadeBounds, {
+  opacity: 0.55,
+  interactive: false
+}).addTo(map);
+let hillshadeVisible = true;
+
+function toggleHillshade() {
+  hillshadeVisible = !hillshadeVisible;
+  const btn = document.getElementById('btnHillshade');
+  if (hillshadeVisible) {
+    hillshadeLayer.addTo(map);
+    btn.classList.add('active');
+    btn.innerText = '🏔️ 음영기복(DEM) ON';
+  } else {
+    map.removeLayer(hillshadeLayer);
+    btn.classList.remove('active');
+    btn.innerText = '🏔️ 음영기복(DEM) OFF';
+  }
+}
+
 function switchBaseMap(type) {
   Object.values(tileLayers).forEach(l => map.removeLayer(l));
   tileLayers[type].addTo(map);
@@ -625,42 +648,23 @@ L.marker(escapeLatLng, {
 }).addTo(map);
 
 const NARRATIVES = {
-  0: {
-    phase: "초기 배치 (대치)",
-    text: "강감찬 고려 본대(15만) 귀주 평원 포진. 김종현 1만 정예 철기대 북방 구릉 매복. 소배압 거란 본대(10만) 남방 대로 진입."
-  },
-  1: {
-    phase: "선봉 격돌 (제1일)",
-    text: "귀주 평원 중앙에서 양군 선봉 정면 격돌! 거란 기병 돌격이 고려 방진에 저지되어 대규모 사상 발생."
-  },
-  2: {
-    phase: "중앙 결전 (제2일)",
-    text: "치열한 정면 백병전 지속. 김종현 철기대가 전장을 향해 남하 개시."
-  },
-  3: {
-    phase: "기상 급변 & 패주 (제3일)",
-    text: "남풍(南風)으로 바람이 반전되어 고려군 화살 쇄도! 거란군 전열 와해, 구룡강·동경 협곡(북동쪽)으로 총퇴각 시작."
-  },
-  4: {
-    phase: "동경 협곡 추격전 (제4일)",
-    text: "소배압 거란 패잔병 구룡강 협곡을 따라 압록강 방면으로 도주. 고려 본대 및 김종현 철기대 맹렬 추격."
-  },
-  5: {
-    phase: "철기병 배후 급습 (제5일)",
-    text: "김종현 1만 철기대가 동경 협곡 퇴로를 앞질러 거란군 배후 급습! 고려군 양면 협공 포위망 완성."
-  },
-  6: {
-    phase: "포위 섬멸전 (제6일)",
-    text: "고려군 양면 포위망 속에서 거란군 와해. 석천 계곡이 거란군 전사자로 메워지며 궤멸."
-  },
-  7: {
-    phase: "잔당 소탕 (제7일)",
-    text: "거란군 지휘체계 완전 붕괴. 고려 철기대 소탕전으로 거란군 잔존 1천여 명 이하로 급감."
-  },
-  8: {
-    phase: "귀주대첩 종결 (완전 승리)",
-    text: "거란 10만 대군 중 생존자 수백 명에 불과(99% 전멸). 고려의 역사적 대승으로 26년간 이어진 여요전쟁 종식!"
-  }
+  "0.0": { phase: "초기 배치 (대치 전야)", text: "강감찬 고려 본대(15만) 귀주 분지 하저포진. 김종현 1만 정예 철기대 서북 구릉 안부(고도 384m) 대기. 소배압 거란 본대(10만) 개경 퇴각로 진입." },
+  "0.5": { phase: "접적 기동 (전술 접근)", text: "고려 보병진 구룡강 합류부 남하(7.5km). 소배압 기병종대 북진 요격로 전개. 김종현 우회 기동 개시(계곡선 통과)." },
+  "1.0": { phase: "제1일: 귀주 평원 대회전", text: "귀주 평원 최저점(고도 74.8m)에서 정면 충돌! 고려 보병 방진이 거란 기병 충격을 흡수하며 양군 5.8만 명 사상." },
+  "1.5": { phase: "제1일 야간: 전열 재편", text: "야간 전투 소강. 강감찬 본대 방진 견고 유지, 거란군 피로도 0.90 극도 도달. 김종현 철기대 11.6km 돌파." },
+  "2.0": { phase: "제2일: 전면 백병 격돌", text: "치열한 교착 지속. 거란군 전투력 급감, 김종현 1만 철기대 5.2km 추가 진격하여 전장 우익 완벽 도달." },
+  "2.5": { phase: "제2일 황혼: 기습 태세", text: "김종현 철기대 돌격 대형 완성. 거란 배후 퇴로 압박. 강감찬 본대 거란 좌익 붕괴 유도." },
+  "3.0": { phase: "제3일: 남풍 급변 & 철기대 돌격", text: "기상 급변! 남풍(南風) 돌풍과 폭우 쇄도. 김종현 철기병 1만이 거란군 후방을 강타하며 소배압군 총퇴각 개시!" },
+  "3.5": { phase: "제3일 잔여: 패주로 쏠림", text: "거란군 대열 붕괴. 구룡강 하곡(폭 1.2km)으로 병목 현상 발생, 고려군 추격 선봉대 접촉." },
+  "4.0": { phase: "제4일: 동경 협곡 패주 & 추격", text: "소배압 잔여 1.8만 기병 구룡강 단층 협곡을 타고 북방 압록강 축선 도주. 고려 본대 일제 추격." },
+  "4.5": { phase: "제4일 야간: 계곡 차단", text: "고려 경무장 추격대가 협곡 북단 고지대 선점. 거란 패잔병 행렬 분단." },
+  "5.0": { phase: "제5일: 협곡 양면 포위망", text: "김종현 철기대가 험준한 산악 우회로를 돌파하여 거란군 선두 차단. 강감찬 본대와 완벽한 협공 포위망 형성." },
+  "5.5": { phase: "제5일 능선: 퇴로 완전 차단", text: "거란군 식량·마필 고갈, 사기 바닥(0.00). 고려 양면 궁수진 일제 사격." },
+  "6.0": { phase: "제6일: 석천계곡 포위 섬멸전", text: "거란 잔존 5천여 명 석천 계곡에서 최후 저항 시도. 고려 철기대 맹공으로 전열 완전 증발." },
+  "6.5": { phase: "제6일 수색: 잔여 격멸", text: "계곡 늪지대 및 구릉 탈출 거란 분견대 색출. 포위망 무차별 붕괴." },
+  "7.0": { phase: "제7일: 잔당 소탕 & 국경 차단", text: "거란 지휘체계 와해. 잔여 수백 기만 분산 도주. 고려군 압록강 도하로 전면 봉쇄." },
+  "7.5": { phase: "제7일 정점: 전과 확인", text: "고려 조정 승전보 발송. 포로 4천여 명 및 군마·낙타·무구 무수히 노획." },
+  "8.0": { phase: "제8일: 귀주대첩 종결 (대승)", text: "소배압 생환 병력 수백 명에 불과. 고려 26년 여요전쟁을 완벽한 승리로 종식시킨 민족사의 대첩!" }
 };
 
 let unitStatesByStep = [];
@@ -741,10 +745,39 @@ function parseUnitStates() {
 
 const overlayGroup = L.layerGroup().addTo(map);
 
+// Interpolate unit states for fractional steps (0.0 to 8.0)
+function getInterpolatedUnitState(stepVal) {
+  const floorS = Math.floor(stepVal);
+  const ceilS = Math.min(scenario.max_steps || 8, Math.ceil(stepVal));
+  const fraction = stepVal - floorS;
+
+  const baseUnits = unitStatesByStep[floorS] || {};
+  if (floorS === ceilS || fraction === 0) return baseUnits;
+
+  const nextUnits = unitStatesByStep[ceilS] || baseUnits;
+  const interpolated = {};
+
+  Object.keys(baseUnits).forEach(uid => {
+    const u1 = baseUnits[uid];
+    const u2 = nextUnits[uid] || u1;
+    interpolated[uid] = {
+      ...u1,
+      pos_x: u1.pos_x + (u2.pos_x - u1.pos_x) * fraction,
+      pos_y: u1.pos_y + (u2.pos_y - u1.pos_y) * fraction,
+      current_personnel: Math.round(u1.current_personnel + (u2.current_personnel - u1.current_personnel) * fraction),
+      losses: Math.round(u1.losses + (u2.losses - u1.losses) * fraction),
+      morale: u1.morale + (u2.morale - u1.morale) * fraction,
+      order: fraction >= 0.5 ? u2.order : u1.order,
+      path: u1.path
+    };
+  });
+  return interpolated;
+}
+
 function renderMap() {
   overlayGroup.clearLayers();
 
-  const units = unitStatesByStep[currentStep] || {};
+  const units = getInterpolatedUnitState(currentStep);
 
   // 1. Draw Movement Trails on Real Topographic Map
   Object.values(units).forEach(u => {
@@ -802,7 +835,7 @@ function renderMap() {
   });
 
   // 3. Floating Casualties on Combat Coordinate
-  const stepCasualties = casualtiesByStep[currentStep] || [];
+  const stepCasualties = casualtiesByStep[Math.round(currentStep)] || [];
   stepCasualties.forEach(cas => {
     const latlng = getUnitLatLng(cas.x, cas.y);
     L.marker(latlng, {
@@ -815,7 +848,7 @@ function renderMap() {
 }
 
 function renderSidebar() {
-  const units = unitStatesByStep[currentStep] || {};
+  const units = getInterpolatedUnitState(currentStep);
   unitsList.innerHTML = '';
 
   let totalGoryeo = 0;
@@ -860,11 +893,12 @@ function renderSidebar() {
   document.getElementById('tugKhitanFill').style.width = khitanPct + '%';
   document.getElementById('clashIcon').style.left = goryeoPct + '%';
 
-  const n = NARRATIVES[currentStep] || { phase: `Step ${currentStep}`, text: "시뮬레이션 전개 중" };
+  const keyStr = currentStep.toFixed(1);
+  const n = NARRATIVES[keyStr] || NARRATIVES[Math.floor(currentStep).toFixed(1)] || { phase: `Step ${keyStr}`, text: "전황 전개 중" };
   document.getElementById('narrativePhase').innerText = n.phase;
   document.getElementById('narrativeText').innerText = n.text;
 
-  const eventsUpToStep = (run.events || []).filter(e => e.step <= currentStep);
+  const eventsUpToStep = (run.events || []).filter(e => e.step <= Math.ceil(currentStep));
   document.getElementById('eventCountBadge').innerText = `${eventsUpToStep.length}건`;
   eventFeed.innerHTML = '';
   eventsUpToStep.slice().reverse().forEach(e => {
@@ -883,15 +917,15 @@ function renderSidebar() {
 function updateStep(newStep) {
   const maxSteps = scenario.max_steps || run.completed_steps || 8;
   currentStep = Math.max(0, Math.min(newStep, maxSteps));
-  slider.value = currentStep;
-  stepDisplay.innerText = `Step ${currentStep} / ${maxSteps}`;
+  slider.value = Math.round(currentStep * 2);
+  stepDisplay.innerText = `Step ${currentStep.toFixed(1)} / ${maxSteps}`;
   renderMap();
   renderSidebar();
 }
 
-slider.addEventListener('input', (e) => updateStep(parseInt(e.target.value)));
-document.getElementById('btnPrev').addEventListener('click', () => updateStep(currentStep - 1));
-document.getElementById('btnNext').addEventListener('click', () => updateStep(currentStep + 1));
+slider.addEventListener('input', (e) => updateStep(parseFloat(e.target.value) / 2.0));
+document.getElementById('btnPrev').addEventListener('click', () => updateStep(Math.max(0, currentStep - 0.5)));
+document.getElementById('btnNext').addEventListener('click', () => updateStep(Math.min(scenario.max_steps || 8, currentStep + 0.5)));
 document.getElementById('btnReset').addEventListener('click', () => {
   stopPlay();
   updateStep(0);
@@ -906,13 +940,13 @@ function startPlay() {
   isPlaying = true;
   btnPlay.innerText = '⏸ 일시 정지';
   btnPlay.classList.add('primary');
-  const speed = parseInt(document.getElementById('speedSelect').value);
+  const speed = Math.round(parseInt(document.getElementById('speedSelect').value) / 2);
   playInterval = setInterval(() => {
     const maxSteps = scenario.max_steps || run.completed_steps || 8;
     if (currentStep >= maxSteps) {
       stopPlay();
     } else {
-      updateStep(currentStep + 1);
+      updateStep(currentStep + 0.5);
     }
   }, speed);
 }
