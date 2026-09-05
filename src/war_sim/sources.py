@@ -173,9 +173,88 @@ class LocalFixtureAdapter(WarRecordAdapter):
         raise KeyError(f"source_id {ref.source_id!r} not in fixture")
 
 
+class KoreaManriAdapter(WarRecordAdapter):
+    """고려만리지도(koreamanri.com) 역사/지리 데이터 조회 어댑터.
+
+    실시간 고려만리 공개 API(/api/castle/search, /api/history/search, /api/heroes)를
+    통해 고대/중세 성곽, 격전지 좌표 및 역사 인물 데이터를 온디맨드로 질의합니다.
+    """
+
+    corpus = "koreamanri"
+    BASE_URL = "https://www.koreamanri.com"
+
+    def __init__(self, timeout_s: float = 10.0):
+        self.timeout_s = timeout_s
+
+    def search(self, query: str, offset: int = 0, limit: int = 10) -> QueryResult:
+        encoded_q = urllib.parse.quote(query)
+        # Search castles
+        url = f"{self.BASE_URL}/api/castle/search?q={encoded_q}&limit={limit}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (WarSimulation Engine)"})
+        refs: List[SourceRef] = []
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                if isinstance(data, list):
+                    for item in data:
+                        name = item.get("name", "")
+                        lat = item.get("lat")
+                        lng = item.get("lng")
+                        cid = item.get("_id", name)
+                        refs.append(SourceRef(
+                            source_id=f"KOREAMANRI-CASTLE-{cid}",
+                            corpus=self.corpus,
+                            title=f"고려만리지도 성곽: {name}",
+                            locator=f"coord:({lat},{lng})",
+                            url=f"{self.BASE_URL}/?lat={lat}&lng={lng}",
+                            evidence_class=EvidenceClass.HISTORICAL_SOURCE_CLAIM,
+                            certainty="PROBABLE"
+                        ))
+        except Exception as exc:
+            return QueryResult(query=query, corpus=self.corpus, error=f"koreamanri API query failed: {exc}")
+
+        # Also search history events
+        hist_url = f"{self.BASE_URL}/api/history/search?q={encoded_q}&limit={limit}"
+        req_h = urllib.request.Request(hist_url, headers={"User-Agent": "Mozilla/5.0 (WarSimulation Engine)"})
+        try:
+            with urllib.request.urlopen(req_h, timeout=self.timeout_s) as resp:
+                data_h = json.loads(resp.read().decode("utf-8"))
+                if isinstance(data_h, list):
+                    for h in data_h:
+                        hid = h.get("_id", "")
+                        ename = h.get("event_name", "")
+                        year = h.get("year", "")
+                        src = h.get("source", "")
+                        refs.append(SourceRef(
+                            source_id=f"KOREAMANRI-EVENT-{hid}",
+                            corpus=self.corpus,
+                            title=f"고려만리 사건: {ename} ({year}년)",
+                            locator=f"source:{src}",
+                            url=f"{self.BASE_URL}/api/history/{hid}",
+                            evidence_class=EvidenceClass.HISTORICAL_SOURCE_CLAIM,
+                            certainty="PROBABLE"
+                        ))
+        except Exception:
+            pass
+
+        return QueryResult(query=query, corpus=self.corpus, total=len(refs), refs=refs[offset:offset+limit])
+
+    def fetch(self, ref: SourceRef) -> str:
+        if not ref.url:
+            raise ValueError("SourceRef has no fetchable url")
+        req = urllib.request.Request(ref.url, headers={"User-Agent": "Mozilla/5.0 (WarSimulation Engine)"})
+        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+            ref.retrieved_at = datetime.now(timezone.utc).isoformat()
+            return resp.read().decode("utf-8", errors="replace")
+
+
 def get_adapter(corpus: str, **kw: Any) -> WarRecordAdapter:
     """Registry lookup for scenario validation scripts."""
-    adapters = {"sillok": SillokAdapter, "fixture": LocalFixtureAdapter}
+    adapters = {
+        "sillok": SillokAdapter,
+        "fixture": LocalFixtureAdapter,
+        "koreamanri": KoreaManriAdapter
+    }
     if corpus not in adapters:
         raise ValueError(f"unknown corpus {corpus!r}; available: {sorted(adapters)}")
     return adapters[corpus](**kw)

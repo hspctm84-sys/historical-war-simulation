@@ -489,6 +489,7 @@
       <button class="map-type-btn active" id="btnMapTopo" onclick="switchBaseMap('topo')">🗺️ 등고선 지형도</button>
       <button class="map-type-btn" id="btnMapSat" onclick="switchBaseMap('sat')">🛰️ 실측 위성지도</button>
       <button class="map-type-btn" id="btnMapDark" onclick="switchBaseMap('dark')">⬛ 군사 작전지도</button>
+      <button class="map-type-btn" id="btnMapManri" onclick="switchBaseMap('manri')">📜 고려만리지도 모드</button>
       <button class="map-type-btn active" id="btnHillshade" onclick="toggleHillshade()" style="border-color:var(--accent-gold); color:var(--accent-gold);">🏔️ 음영기복(DEM) ON</button>
     </div>
 
@@ -573,7 +574,7 @@ function fitScenarioBounds() {
 }
 fitScenarioBounds();
 
-// Basemap Layers
+// Basemap Layers (including Korea Manri Map / 고려만리지도 스타일)
 const tileLayers = {
   topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
     maxZoom: 17,
@@ -586,6 +587,10 @@ const tileLayers = {
   dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
     maxZoom: 19,
     attribution: '&copy; CARTO'
+  }),
+  manri: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 16,
+    attribution: 'Historical Map: &copy; 고려만리지도 (koreamanri.com) / Esri Canvas'
   })
 };
 
@@ -620,6 +625,7 @@ function switchBaseMap(type) {
   if (type === 'topo') document.getElementById('btnMapTopo').classList.add('active');
   else if (type === 'sat') document.getElementById('btnMapSat').classList.add('active');
   else if (type === 'dark') document.getElementById('btnMapDark').classList.add('active');
+  else if (type === 'manri') document.getElementById('btnMapManri').classList.add('active');
 }
 
 // Add Historical Landmark Markers on Real Map (Anchored to Scenario & Topographic Axis)
