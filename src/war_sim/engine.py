@@ -186,6 +186,18 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
 _UNITS_REGISTRY: Dict[str, UnitState] = {}
 
 
+class UnitSnapshot(BaseModel):
+    """End-of-step state of all units (T12).
+
+    Derived playback data: viewers interpolate unit icons between steps
+    without replaying event deltas. Deliberately EXCLUDED from run_hash
+    (which covers the event stream only), so adding snapshots never changes
+    existing content-addressed run IDs.
+    """
+    step: int
+    units: List[UnitState]
+
+
 class SimulationRunResult(BaseModel):
     run_id: str
     scenario_id: str
@@ -193,6 +205,7 @@ class SimulationRunResult(BaseModel):
     final_units: List[UnitState]
     events: List[SimulationEvent]
     run_hash: str
+    unit_snapshots: List[UnitSnapshot] = Field(default_factory=list)
 
 
 def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
@@ -201,6 +214,7 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
     initial_personnel = {u.unit_id: u.personnel_scenario for u in scenario.units}
     rules = [r.model_copy() for r in scenario.if_rules]
     events: List[SimulationEvent] = []
+    snapshots: List[UnitSnapshot] = []
 
     # Registry for movement target resolution (updated each step)
     global _UNITS_REGISTRY
@@ -337,6 +351,13 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
                 )
             )
 
+        # 4. T12: capture end-of-step snapshot for timeline playback.
+        #    Deep-copied so later steps mutating `units` cannot rewrite history.
+        snapshots.append(UnitSnapshot(
+            step=step,
+            units=[u.model_copy(deep=True) for u in units.values()],
+        ))
+
     # Compute deterministic run hash
     payload_dump = json.dumps([e.model_dump() for e in events], sort_keys=True)
     r_hash = hashlib.sha256(payload_dump.encode("utf-8")).hexdigest()
@@ -352,4 +373,5 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
         final_units=list(units.values()),
         events=events,
         run_hash=r_hash,
+        unit_snapshots=snapshots,
     )
