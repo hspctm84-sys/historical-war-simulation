@@ -622,28 +622,28 @@ function switchBaseMap(type) {
   else if (type === 'dark') document.getElementById('btnMapDark').classList.add('active');
 }
 
-// Add Historical Landmark Markers on Real Map
-const fortressLatLng = [39.980, 125.245];
+// Add Historical Landmark Markers on Real Map (Anchored to Scenario & Topographic Axis)
+const fortressLatLng = getUnitLatLng(21.0, 36.0); // 39.970°N, 125.252°E (Kusong Guju Fortress Basin)
 L.marker(fortressLatLng, {
   icon: L.divIcon({
     className: 'fortress-icon',
-    html: '<div style="background:rgba(15,23,42,0.92); border:2px solid #fbbf24; border-radius:4px; padding:3px 8px; font-weight:800; font-size:11px; color:#fbbf24; white-space:nowrap; transform:translate(-50%,-100%);">🏰 귀주성 (龜州城)</div>'
+    html: '<div style="background:rgba(15,23,42,0.92); border:2px solid #fbbf24; border-radius:4px; padding:3px 8px; font-weight:800; font-size:11px; color:#fbbf24; white-space:nowrap; transform:translate(-50%,-100%);">🏰 귀주성 (龜州城·고려 본영)</div>'
   })
 }).addTo(map);
 
-const battleFieldLatLng = [39.970, 125.275];
+const battleFieldLatLng = getUnitLatLng(21.0, 43.5); // 39.902°N, 125.252°E (Kuryong River Plain Clash)
 L.marker(battleFieldLatLng, {
   icon: L.divIcon({
     className: 'battlefield-icon',
-    html: '<div style="background:rgba(15,23,42,0.85); border:1px solid #38bdf8; border-radius:4px; padding:2px 6px; font-weight:700; font-size:10px; color:#38bdf8; white-space:nowrap; transform:translate(-50%,-100%);">⚔️ 귀주 평원 결전지</div>'
+    html: '<div style="background:rgba(15,23,42,0.85); border:1px solid #38bdf8; border-radius:4px; padding:2px 6px; font-weight:700; font-size:10px; color:#38bdf8; white-space:nowrap; transform:translate(-50%,-100%);">⚔️ 귀주 평원 격전지 (해발 74.8m 대회전)</div>'
   })
 }).addTo(map);
 
-const escapeLatLng = [40.020, 125.420];
+const escapeLatLng = getUnitLatLng(21.0, 1.0); // 40.286°N, 125.252°E (Kuryong Canyon Exit to Yalu River)
 L.marker(escapeLatLng, {
   icon: L.divIcon({
     className: 'escape-icon',
-    html: '<div style="background:rgba(15,23,42,0.85); border:1px solid #f87171; border-radius:4px; padding:2px 6px; font-weight:700; font-size:10px; color:#f87171; white-space:nowrap; transform:translate(-50%,-100%);">▶ 동경 협곡 패주로 (압록강 방면)</div>'
+    html: '<div style="background:rgba(15,23,42,0.85); border:1px solid #f87171; border-radius:4px; padding:2px 6px; font-weight:700; font-size:10px; color:#f87171; white-space:nowrap; transform:translate(-50%,-100%);">▶ 구룡강 협곡 패주로 (압록강 방면 퇴각로)</div>'
   })
 }).addTo(map);
 
