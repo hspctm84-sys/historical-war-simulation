@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>역사 전쟁 시뮬레이션: 귀주대첩(1019) 군대형 전술 지도</title>
+<title>역사 전쟁 시뮬레이션: 귀주대첩(1019) 실제 지형 GIS 전술 지도</title>
+<!-- Leaflet CSS & JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <style>
   :root {
     --bg-dark: #07090e;
@@ -30,7 +34,7 @@
     overflow: hidden;
   }
 
-  /* RTK13 Style Header with Tug-of-War Command Bar */
+  /* RTK13 Tug-of-War Command Bar */
   header {
     background: linear-gradient(180deg, #111827 0%, #0b0f19 100%);
     border-bottom: 2px solid #3b4252;
@@ -39,6 +43,7 @@
     align-items: center;
     justify-content: space-between;
     height: 72px;
+    z-index: 1000;
   }
   .rtk-bar-container {
     flex: 1;
@@ -139,6 +144,7 @@
     display: flex;
     align-items: center;
     gap: 14px;
+    z-index: 1000;
   }
   .narrative-tag {
     background: var(--accent-gold);
@@ -159,9 +165,10 @@
   .main-layout {
     flex: 1;
     display: grid;
-    grid-template-columns: 1fr 390px;
+    grid-template-columns: 1fr 400px;
     grid-template-rows: 1fr;
     overflow: hidden;
+    position: relative;
   }
   .map-container {
     position: relative;
@@ -170,39 +177,42 @@
     flex-direction: column;
     overflow: hidden;
   }
-  .canvas-wrapper {
+  #gisMap {
     flex: 1;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 12px;
-    overflow: auto;
-  }
-  canvas {
-    background: #1c2738;
-    border: 2px solid #334560;
-    border-radius: 8px;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.85);
+    width: 100%;
+    height: 100%;
+    background: #111827;
   }
 
-  /* Military Legend */
-  .legend {
+  /* Map View Selector Toggle */
+  .map-type-bar {
     position: absolute;
-    top: 20px;
-    left: 20px;
+    top: 15px;
+    right: 15px;
+    z-index: 1000;
     background: rgba(13, 19, 31, 0.92);
-    backdrop-filter: blur(8px);
     border: 1px solid var(--border-color);
-    padding: 7px 12px;
     border-radius: 6px;
-    font-size: 0.75rem;
     display: flex;
-    gap: 12px;
-    z-index: 10;
+    padding: 3px;
+    gap: 4px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
   }
-  .legend-item { display: flex; align-items: center; gap: 5px; }
-  .legend-box { width: 11px; height: 11px; border-radius: 2px; }
+  .map-type-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .map-type-btn.active {
+    background: #0284c7;
+    color: #fff;
+  }
 
   /* Controls */
   .controls-bar {
@@ -213,6 +223,7 @@
     align-items: center;
     gap: 14px;
     height: 64px;
+    z-index: 1000;
   }
   .btn {
     background: #1e293b;
@@ -256,6 +267,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    z-index: 1000;
   }
   .sidebar-section {
     padding: 14px;
@@ -346,6 +358,79 @@
   .event-entry.combat { border-left-color: var(--accent-red); background: #1c1418; }
   .event-entry.rule { border-left-color: var(--accent-gold); background: #1c1810; }
   .event-entry.move { border-left-color: var(--accent-blue); background: #0d1726; }
+
+  /* Leaflet Custom Military Marker HTML */
+  .military-marker-box {
+    width: 64px;
+    height: 36px;
+    background: #0369a1;
+    border: 2px solid #7dd3fc;
+    border-radius: 4px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.8);
+    display: flex;
+    overflow: hidden;
+    cursor: pointer;
+    transform: translate(-32px, -18px);
+    transition: transform 0.2s ease;
+  }
+  .military-marker-box.khitan {
+    background: #b91c1c;
+    border-color: #fca5a5;
+  }
+  .military-marker-box.routed {
+    background: #991b1b;
+    border-color: #ef4444;
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+    70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+  }
+  .marker-flag-char {
+    width: 24px;
+    height: 100%;
+    background: #0284c7;
+    border-right: 1px solid rgba(255,255,255,0.4);
+    color: #fff;
+    font-weight: 800;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .military-marker-box.khitan .marker-flag-char {
+    background: #dc2626;
+  }
+  .marker-details {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: #fff;
+  }
+  .marker-troops-txt {
+    font-size: 10px;
+    font-weight: 800;
+    font-family: monospace;
+  }
+  .marker-order-txt {
+    font-size: 8px;
+    font-weight: 700;
+    color: #fef08a;
+  }
+
+  /* Floating Damage Marker */
+  .damage-popup-text {
+    color: #ef4444;
+    font-weight: 800;
+    font-size: 13px;
+    font-family: monospace;
+    text-shadow: 0 0 6px #000, 0 0 10px #000;
+    white-space: nowrap;
+    transform: translate(-50%, -35px);
+  }
 </style>
 </head>
 <body>
@@ -394,17 +479,16 @@
 
 <div class="main-layout">
   <div class="map-container">
-    <div class="legend">
-      <div class="legend-item"><div class="legend-box" style="background:#475569"></div>산악 (3.5x)</div>
-      <div class="legend-item"><div class="legend-box" style="background:#a16207"></div>구릉 (2.0x)</div>
-      <div class="legend-item"><div class="legend-box" style="background:#15803d"></div>숲 (1.5x)</div>
-      <div class="legend-item"><div class="legend-box" style="background:#4d7c0f"></div>평지 (1.0x)</div>
-      <div class="legend-item"><div class="legend-box" style="background:#d97706"></div>대로 (0.5x)</div>
-      <div class="legend-item"><div class="legend-box" style="background:#2563eb"></div>하천 (도하불가)</div>
+    <!-- Real Topographic Map Container -->
+    <div id="gisMap"></div>
+
+    <!-- Map Type Switcher -->
+    <div class="map-type-bar">
+      <button class="map-type-btn active" id="btnMapTopo" onclick="switchBaseMap('topo')">🗺️ 등고선 지형도</button>
+      <button class="map-type-btn" id="btnMapSat" onclick="switchBaseMap('sat')">🛰️ 실측 위성지도</button>
+      <button class="map-type-btn" id="btnMapDark" onclick="switchBaseMap('dark')">⬛ 군사 작전지도</button>
     </div>
-    <div class="canvas-wrapper">
-      <canvas id="mapCanvas" width="1056" height="528"></canvas>
-    </div>
+
     <div class="controls-bar">
       <button class="btn" id="btnReset">⏮ 초기화</button>
       <button class="btn" id="btnPrev">◀ 이전</button>
@@ -447,13 +531,89 @@ let currentStep = 0;
 let isPlaying = false;
 let playInterval = null;
 
-const canvas = document.getElementById('mapCanvas');
-const ctx = canvas.getContext('2d');
 const slider = document.getElementById('stepSlider');
 const stepDisplay = document.getElementById('stepDisplay');
 const btnPlay = document.getElementById('btnPlay');
 const unitsList = document.getElementById('unitsList');
 const eventFeed = document.getElementById('eventFeed');
+
+// Historical Guju Geographic Extent (Kusong City, North Pyongan Province, DPRK)
+// Bounding box: approx 39.86N to 40.08N, 125.05E to 125.62E
+const GEO_BOUNDS = {
+  west: 125.05,
+  east: 125.62,
+  south: 39.86,
+  north: 40.08
+};
+
+function gridToLatLng(x, y) {
+  const gridW = (scenario.grid && scenario.grid.width) || 48;
+  const gridH = (scenario.grid && scenario.grid.height) || 24;
+  const lng = GEO_BOUNDS.west + (x / gridW) * (GEO_BOUNDS.east - GEO_BOUNDS.west);
+  const lat = GEO_BOUNDS.north - (y / gridH) * (GEO_BOUNDS.north - GEO_BOUNDS.south);
+  return [lat, lng];
+}
+
+// Initialize Leaflet Map
+const centerLatLng = gridToLatLng(24, 12);
+const map = L.map('gisMap', {
+  center: centerLatLng,
+  zoom: 11,
+  zoomControl: false
+});
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+// Basemap Layers
+const tileLayers = {
+  topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+    maxZoom: 17,
+    attribution: 'Map data: &copy; OpenStreetMap, SRTM | Map style: &copy; OpenTopoMap'
+  }),
+  sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 18,
+    attribution: 'Tiles &copy; Esri'
+  }),
+  dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19,
+    attribution: '&copy; CARTO'
+  })
+};
+
+tileLayers.topo.addTo(map);
+
+function switchBaseMap(type) {
+  Object.values(tileLayers).forEach(l => map.removeLayer(l));
+  tileLayers[type].addTo(map);
+  document.querySelectorAll('.map-type-btn').forEach(b => b.classList.remove('active'));
+  if (type === 'topo') document.getElementById('btnMapTopo').classList.add('active');
+  else if (type === 'sat') document.getElementById('btnMapSat').classList.add('active');
+  else if (type === 'dark') document.getElementById('btnMapDark').classList.add('active');
+}
+
+// Add Historical Landmark Markers on Real Map
+const fortressLatLng = gridToLatLng(8, 8);
+L.marker(fortressLatLng, {
+  icon: L.divIcon({
+    className: 'fortress-icon',
+    html: '<div style="background:rgba(15,23,42,0.9); border:2px solid #fbbf24; border-radius:4px; padding:3px 8px; font-weight:800; font-size:11px; color:#fbbf24; white-space:nowrap; transform:translate(-50%,-100%);">🏰 귀주성 (龜州城)</div>'
+  })
+}).addTo(map);
+
+const battleFieldLatLng = gridToLatLng(21.5, 12);
+L.marker(battleFieldLatLng, {
+  icon: L.divIcon({
+    className: 'battlefield-icon',
+    html: '<div style="background:rgba(15,23,42,0.85); border:1px solid #38bdf8; border-radius:4px; padding:2px 6px; font-weight:700; font-size:10px; color:#38bdf8; white-space:nowrap; transform:translate(-50%,-100%);">⚔️ 귀주 평원 결전지</div>'
+  })
+}).addTo(map);
+
+const escapeLatLng = gridToLatLng(43, 14);
+L.marker(escapeLatLng, {
+  icon: L.divIcon({
+    className: 'escape-icon',
+    html: '<div style="background:rgba(15,23,42,0.85); border:1px solid #f87171; border-radius:4px; padding:2px 6px; font-weight:700; font-size:10px; color:#f87171; white-space:nowrap; transform:translate(-50%,-100%);">▶ 동경 협곡 패주로</div>'
+  })
+}).addTo(map);
 
 const NARRATIVES = {
   0: {
@@ -492,18 +652,6 @@ const NARRATIVES = {
     phase: "귀주대첩 종결 (완전 승리)",
     text: "거란 10만 대군 중 생존자 464명(99.5% 전멸). 소배압 패주 탈출. 고려의 역사적 대승으로 여요전쟁 종식!"
   }
-};
-
-const TERRAIN_COLORS = {
-  'mountain': '#475569',
-  'hills': '#a16207',
-  'hill': '#a16207',
-  'forest': '#15803d',
-  'plains': '#4d7c0f',
-  'plain': '#4d7c0f',
-  'road': '#d97706',
-  'river_crossing': '#2563eb',
-  'river': '#2563eb'
 };
 
 let unitStatesByStep = [];
@@ -582,156 +730,78 @@ function parseUnitStates() {
   }
 }
 
+// Leaflet Dynamic Overlays Group
+const overlayGroup = L.layerGroup().addTo(map);
+
 function renderMap() {
-  const grid = scenario.grid;
-  if (!grid || !grid.rows) return;
-
-  const rows = grid.rows;
-  const h = rows.length;
-  const w = rows[0].length;
-  const cellW = canvas.width / w;
-  const cellH = canvas.height / h;
-
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  // 1. Draw Terrain with Topographic Shading
-  for (let r = 0; r < h; r++) {
-    for (let c = 0; c < w; c++) {
-      const t = rows[r][c];
-      ctx.fillStyle = TERRAIN_COLORS[t] || '#334155';
-      ctx.fillRect(c * cellW, r * cellH, cellW, cellH);
-
-      // Subtle Elevation / Texture
-      if (t === 'mountain') {
-        ctx.fillStyle = 'rgba(255,255,255,0.08)';
-        ctx.fillRect(c * cellW, r * cellH, cellW, cellH * 0.3);
-      } else if (t === 'road') {
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([2, 2]);
-        ctx.strokeRect(c * cellW + 1, r * cellH + 1, cellW - 2, cellH - 2);
-        ctx.setLineDash([]);
-      }
-      
-      ctx.strokeStyle = 'rgba(0,0,0,0.1)';
-      ctx.lineWidth = 0.5;
-      ctx.strokeRect(c * cellW, r * cellH, cellW, cellH);
-    }
-  }
-
-  // 2. Draw Guju Castle (Fortress Graphic)
-  const castX = 8 * cellW;
-  const castY = 8 * cellH;
-  ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
-  ctx.strokeStyle = '#94a3b8';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(castX - 24, castY - 14, 48, 28);
-  ctx.fillRect(castX - 24, castY - 14, 48, 28);
-
-  ctx.fillStyle = '#fbbf24';
-  ctx.font = 'bold 11px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText("🏰 귀주성 (龜州城)", castX, castY + 4);
-
-  // Tactical Landmark Labels
-  ctx.save();
-  ctx.font = 'bold 12px sans-serif';
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-  ctx.textAlign = 'center';
-  ctx.fillText("▲ 북방 산악 능선 (고려군 배수진)", 24 * cellW, 3 * cellH);
-  ctx.fillText("⚔️ 귀주 평원 주 결전지", 21.5 * cellW, 11 * cellH);
-  ctx.fillText("=== 남방 군사대로 (거란군 침입로) ===", 24 * cellW, 19.5 * cellH);
-  ctx.fillText("▶ 동경 협곡 패주로 (퇴로 차단)", 42 * cellW, 12 * cellH);
-  ctx.restore();
+  overlayGroup.clearLayers();
 
   const units = unitStatesByStep[currentStep] || {};
 
-  // 3. Movement Trails
+  // 1. Draw Movement Trails on Real Topographic Map
   Object.values(units).forEach(u => {
     if (!u.path || u.path.length < 2) return;
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo((u.path[0][0] + 0.5) * cellW, (u.path[0][1] + 0.5) * cellH);
-    for (let i = 1; i <= currentStep && i < u.path.length; i++) {
-      ctx.lineTo((u.path[i][0] + 0.5) * cellW, (u.path[i][1] + 0.5) * cellH);
+    const latlngs = [];
+    for (let i = 0; i <= currentStep && i < u.path.length; i++) {
+      latlngs.push(gridToLatLng(u.path[i][0], u.path[i][1]));
     }
-    ctx.strokeStyle = u.side === 'goryeo' ? 'rgba(56, 189, 248, 0.75)' : 'rgba(248, 113, 113, 0.75)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([4, 4]);
-    ctx.stroke();
-    ctx.restore();
+    L.polyline(latlngs, {
+      color: u.side === 'goryeo' ? '#38bdf8' : '#f87171',
+      weight: 3,
+      dashArray: '6, 6',
+      opacity: 0.8
+    }).addTo(overlayGroup);
   });
 
-  // 4. Units (RTK13 Military Counter Style with Banners)
+  // 2. Draw Units (Military Token Banners & Auras on Real Map)
   Object.values(units).forEach(u => {
-    const cx = (u.pos_x + 0.5) * cellW;
-    const cy = (u.pos_y + 0.5) * cellH;
+    const latlng = gridToLatLng(u.pos_x, u.pos_y);
     const isGoryeo = u.side === 'goryeo';
+    const isRouted = u.order === 'routed';
 
-    // Circular Aura (RTK13 Style Unit Ring)
-    ctx.beginPath();
-    ctx.arc(cx, cy, cellW * 2.5, 0, Math.PI * 2);
-    ctx.strokeStyle = isGoryeo ? 'rgba(56, 189, 248, 0.35)' : 'rgba(248, 113, 113, 0.35)';
-    ctx.setLineDash([3, 3]);
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.setLineDash([]);
+    // 2km Engagement Radius Circle in Real Meters
+    L.circle(latlng, {
+      radius: 2000,
+      color: isGoryeo ? '#38bdf8' : '#f87171',
+      weight: 1.5,
+      dashArray: '4, 4',
+      fillColor: isGoryeo ? '#0284c7' : '#dc2626',
+      fillOpacity: 0.08
+    }).addTo(overlayGroup);
 
-    // Unit Token Box (Military Flag Counter)
-    const tokenW = cellW * 2.1;
-    const tokenH = cellH * 1.5;
-    ctx.save();
-    ctx.translate(cx - tokenW/2, cy - tokenH/2);
-
-    // Box Body
-    ctx.fillStyle = isGoryeo ? '#0369a1' : (u.order === 'routed' ? '#991b1b' : '#b91c1c');
-    ctx.strokeStyle = isGoryeo ? '#7dd3fc' : '#fca5a5';
-    ctx.lineWidth = 2;
-    ctx.fillRect(0, 0, tokenW, tokenH);
-    ctx.strokeRect(0, 0, tokenW, tokenH);
-
-    // Left Officer Flag Emblem
-    ctx.fillStyle = isGoryeo ? '#0284c7' : '#dc2626';
-    ctx.fillRect(0, 0, tokenW * 0.38, tokenH);
-    ctx.strokeStyle = '#fff';
-    ctx.strokeRect(0, 0, tokenW * 0.38, tokenH);
-
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    // Military Token Marker
     let flagChar = isGoryeo ? (u.unit_id.includes('CAV') ? '金' : '姜') : '蕭';
-    ctx.fillText(flagChar, (tokenW * 0.38)/2, tokenH/2);
-
-    // Right Personnel Text
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 10px monospace';
-    ctx.textAlign = 'center';
     const kCount = (u.current_personnel / 1000).toFixed(1) + 'k';
-    ctx.fillText(kCount, tokenW * 0.69, tokenH * 0.35);
+    const orderTxt = isRouted ? '패주' : (isGoryeo ? '진격' : '교전');
 
-    // Order Badge
-    ctx.font = 'bold 8px sans-serif';
-    ctx.fillStyle = u.order === 'routed' ? '#fecaca' : '#fed7aa';
-    const orderTxt = u.order === 'routed' ? '패주' : (isGoryeo ? '진격' : '교전');
-    ctx.fillText(orderTxt, tokenW * 0.69, tokenH * 0.75);
+    const markerHtml = `
+      <div class="military-marker-box ${isGoryeo ? 'goryeo' : 'khitan'} ${isRouted ? 'routed' : ''}">
+        <div class="marker-flag-char">${flagChar}</div>
+        <div class="marker-details">
+          <div class="marker-troops-txt">${kCount}</div>
+          <div class="marker-order-txt">${orderTxt}</div>
+        </div>
+      </div>
+    `;
 
-    ctx.restore();
+    L.marker(latlng, {
+      icon: L.divIcon({
+        className: 'unit-token-marker',
+        html: markerHtml
+      })
+    }).addTo(overlayGroup);
   });
 
-  // 5. Floating Casualty Indicators for Current Step
+  // 3. Floating Casualties on Combat Coordinate
   const stepCasualties = casualtiesByStep[currentStep] || [];
   stepCasualties.forEach(cas => {
-    const cx = (cas.x + 0.5) * cellW;
-    const cy = (cas.y + 0.5) * cellH;
-    ctx.save();
-    ctx.fillStyle = '#ef4444';
-    ctx.font = 'bold 13px monospace';
-    ctx.textAlign = 'center';
-    ctx.shadowColor = '#000';
-    ctx.shadowBlur = 6;
-    ctx.fillText(`💥 -${cas.lost.toLocaleString()}`, cx, cy - 22);
-    ctx.restore();
+    const latlng = gridToLatLng(cas.x, cas.y);
+    L.marker(latlng, {
+      icon: L.divIcon({
+        className: 'damage-marker',
+        html: `<div class="damage-popup-text">💥 -${cas.lost.toLocaleString()}</div>`
+      })
+    }).addTo(overlayGroup);
   });
 }
 
@@ -770,7 +840,6 @@ function renderSidebar() {
     unitsList.appendChild(card);
   });
 
-  // Update RTK13 Tug of War Bar
   document.getElementById('topGoryeoPers').innerText = totalGoryeo.toLocaleString();
   document.getElementById('topKhitanPers').innerText = totalKhitan.toLocaleString();
 
@@ -782,12 +851,10 @@ function renderSidebar() {
   document.getElementById('tugKhitanFill').style.width = khitanPct + '%';
   document.getElementById('clashIcon').style.left = goryeoPct + '%';
 
-  // Update Narrative
   const n = NARRATIVES[currentStep] || { phase: `Step ${currentStep}`, text: "시뮬레이션 전개 중" };
   document.getElementById('narrativePhase').innerText = n.phase;
   document.getElementById('narrativeText').innerText = n.text;
 
-  // Events Feed
   const eventsUpToStep = (run.events || []).filter(e => e.step <= currentStep);
   document.getElementById('eventCountBadge').innerText = `${eventsUpToStep.length}건`;
   eventFeed.innerHTML = '';
