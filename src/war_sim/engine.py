@@ -47,6 +47,11 @@ KM_PER_STEP_BY_MOBILITY: Dict[str, float] = {
     "warship": 96.0,
 }
 
+# Default contact distance (km) at which opposing units resolve an engagement.
+# Grid scenarios may override via grid["engagement_radius_km"]. Without a grid,
+# the legacy exact-position contact is preserved (radius degenerates to 0).
+ENGAGEMENT_RADIUS_KM: float = 2.0
+
 
 def _terrain_at(grid: Optional[Dict[str, Any]], x: float, y: float) -> TerrainType:
     """Look up terrain for a continuous coordinate on the grid (clamp to bounds)."""
@@ -108,9 +113,20 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
         target_coord = (t.position_x, t.position_y)
         target_label = target_id
     elif unit.current_order == "retreat":
-        # Retreat toward own starting side: move toward grid edge nearest to own start
-        target_coord = (1.0, unit.position_y)
-        target_label = "own_edge"
+        # Retreat toward a configured map edge. Default "west" preserves the
+        # legacy own-edge behavior; grid["retreat_edge"] may be set to
+        # "west" | "east" | "north" | "south" per scenario (e.g. a routed army
+        # historically fleeing up a valley).
+        edge = str(grid.get("retreat_edge", "west")).lower() if grid else "west"
+        if edge == "east":
+            target_coord = (float(width) - 1.0, unit.position_y)
+        elif edge == "north":
+            target_coord = (unit.position_x, 1.0)
+        elif edge == "south":
+            target_coord = (unit.position_x, float(height) - 1.0)
+        else:
+            target_coord = (1.0, unit.position_y)
+        target_label = f"retreat_edge:{edge}"
     elif unit.current_order == "march" and target_id is None:
         return
     if target_coord is None:
@@ -220,29 +236,51 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
             for uid, unit in list(units.items()):
                 _move_unit(unit, step, scenario.grid, events)
 
-        # 3. Check for contact / combat (if units on opposite sides in same position)
-        positions: Dict[Tuple[float, float], List[UnitState]] = {}
-        for u in units.values():
-            pos = (u.position_x, u.position_y)
-            positions.setdefault(pos, []).append(u)
+        # 3. Check for contact / combat. With a grid, opposing units engage when
+        #    they close within engagement_radius_km (maneuver contact); this
+        #    prevents pass-through. Without a grid the legacy exact-position
+        #    contact is preserved. Engagement pairs are resolved strictly in
+        #    scenario unit order — no set iteration — so run hashes are stable
+        #    across processes regardless of PYTHONHASHSEED.
+        if scenario.grid:
+            try:
+                engagement_radius = max(
+                    0.0, float(scenario.grid.get("engagement_radius_km", ENGAGEMENT_RADIUS_KM))
+                )
+            except (TypeError, ValueError):
+                engagement_radius = ENGAGEMENT_RADIUS_KM
+        else:
+            engagement_radius = 0.0
 
-        for pos, pos_units in positions.items():
-            sides = {u.side for u in pos_units}
-            if len(sides) >= 2:
-                # Combat between first unit of side A and first unit of side B
-                atk = next(u for u in pos_units if u.side == list(sides)[0])
-                defe = next(u for u in pos_units if u.side == list(sides)[1])
-                terrain = _terrain_at(scenario.grid, pos[0], pos[1])
+        unit_list: List[UnitState] = list(units.values())  # scenario order (deterministic)
+        engaged: set = set()
+        for i in range(len(unit_list)):
+            atk = unit_list[i]
+            if atk.unit_id in engaged:
+                continue
+            for j in range(i + 1, len(unit_list)):
+                defe = unit_list[j]
+                if defe.unit_id in engaged:
+                    continue
+                if atk.side == defe.side:
+                    continue
+                dx = defe.position_x - atk.position_x
+                dy = defe.position_y - atk.position_y
+                if (dx * dx + dy * dy) ** 0.5 > engagement_radius:
+                    continue
+                engaged.add(atk.unit_id)
+                engaged.add(defe.unit_id)
+                terrain = _terrain_at(scenario.grid, atk.position_x, atk.position_y)
                 atk_mult = 1.0  # Attacker moves onto terrain at face value
                 def_mult = _defender_terrain_multiplier(terrain, defe.mobility_class)
                 c_res = resolve_combat(
                     atk, defe, step_index=step,
-                    location=f"({pos[0]}, {pos[1]}) [{terrain.value}]",
+                    location=f"({atk.position_x}, {atk.position_y}) [{terrain.value}]",
                     attacker_terrain_mult=atk_mult,
                     defender_terrain_mult=def_mult,
                     seed=scenario.seed + step,
                 )
-                
+
                 # Apply casualties + morale/cohesion/fatigue deltas
                 units[atk.unit_id].personnel_scenario -= c_res.attacker_loss.personnel_lost
                 units[defe.unit_id].personnel_scenario -= c_res.defender_loss.personnel_lost
@@ -262,10 +300,11 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
                     SimulationEvent(
                         step=step,
                         event_type="combat_engagement",
-                        description=f"Combat at ({pos[0]}, {pos[1]}) [{terrain.value}]: {atk.side} vs {defe.side}. Winner: {c_res.winner_side}",
+                        description=f"Combat at ({atk.position_x}, {atk.position_y}) [{terrain.value}]: {atk.side} vs {defe.side}. Winner: {c_res.winner_side}",
                         payload=c_res.model_dump(),
                     )
                 )
+                break  # attacker fights at most one engagement per step
 
     # Compute deterministic run hash
     payload_dump = json.dumps([e.model_dump() for e in events], sort_keys=True)

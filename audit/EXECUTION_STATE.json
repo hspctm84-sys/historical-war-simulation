@@ -12,10 +12,11 @@
     "E6": "passed (simulation clock, event loop, deterministic replay)",
     "E0": "passed (repo scaffolding, git init)",
     "E10": "passed (dynamic conditional rules & what-if triggers)",
-    "E11": "passed (batch runner, capacity metrics, movement terrain integration, 50/50 tests pass)"
+    "E11": "passed (batch runner, capacity metrics, movement terrain integration, 50/50 tests pass)",
+    "E12": "passed (grid maneuver engagement + retreat-edge, batch if_rules/grid loader fix, GUJU-1019 grid validation scenario, 61/61 tests pass)"
   },
-  "current_task": "E11",
-  "last_completed_task": "E11",
+  "current_task": "E12",
+  "last_completed_task": "E12",
   "status": "ENGINE_RUNNABLE",
   "blocked_reason": null,
   "environment": {

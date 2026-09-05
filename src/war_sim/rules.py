@@ -118,6 +118,10 @@ def apply_rule_actions(
                 unit.fatigue = max(0.0, min(1.0, unit.fatigue + float(act.value)))
             elif act.action_type == "retreat":
                 unit.current_order = "retreat"
+                # E12 fix: clear any attack/march target so the retreat movement
+                # path (toward the configured map edge) actually engages; a
+                # stale order_target pinned the routed unit in place.
+                unit.order_target = None
                 unit.morale = max(0.0, unit.morale - 0.2)
 
             logs.append({

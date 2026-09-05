@@ -51,14 +51,22 @@ def _build_units(raw_units: List[Dict[str, Any]]) -> List[UnitState]:
 
 
 def _build_scenario(data: Dict[str, Any]) -> SimulationScenario:
-    """Build a SimulationScenario from loaded JSON data."""
+    """Build a SimulationScenario from loaded JSON data.
+
+    E12 fix: carries `if_rules` (legacy key `rules`) and `grid` into the
+    scenario. Previously both were silently dropped, so batch runs reported
+    rule_fires=0 and ignored grid-based movement/terrain.
+    """
     units = _build_units(data.get("units", []))
+    rules = _parse_rules(data.get("if_rules", data.get("rules", [])))
     return SimulationScenario(
         scenario_id=data["scenario_id"],
         name=data.get("name", "unnamed"),
         units=units,
         max_steps=data.get("max_steps", 5),
         seed=data.get("seed", 42),
+        if_rules=rules,
+        grid=data.get("grid"),
     )
 
 
@@ -118,7 +126,6 @@ def measure_batch(
             data = _load_scenario(sf)
             current_data = data
             scenario = _build_scenario(data)
-            rules = _parse_rules(data.get("rules", []))
 
             # Run 1: primary
             result1 = run_scenario(scenario)
