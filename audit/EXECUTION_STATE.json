@@ -20,10 +20,11 @@
     "E16": "passed (terrain viz data pipeline: 100m hillshade PNG, 100m-interval contour GeoJSON, 1km elevation matrix for 3D; nanmedian hole-fill bug fixed by tests; 90/90 tests pass)",
     "T9": "passed (on-demand war-records query adapters: SillokAdapter (HISTORI_API_KEY env), LocalFixtureAdapter with citation locators, provenance-resolution test enforces every scenario provenance_id resolves; 100/100 tests pass)",
     "E17": "passed (pair-based engagement: pincer/concentrated fire, each unit attacks once per step, each pair once per step; Kim cav now melee-engages; Guju grid Khitan survivors 75->30, DEM 18078->7232 (closer to Goryeosa record); 102/102 tests pass)",
-    "E18": "passed (viewer provenance guard: embedded scenario byte-identical to repo file, embedded run reproducible by current engine, final states match, geo contract present; v5 verified; 108/108 tests pass)"
+    "E18": "passed (viewer provenance guard: embedded scenario byte-identical to repo file, embedded run reproducible by current engine, final states match, geo contract present; v5 verified; 108/108 tests pass)",
+    "E19": "passed (3D terrain mesh loader viewer/mesh3d.js + demo page + headless WebGL verification (terrain mesh, 3 unit markers, 0 errors) + UMD factory(root) scoping fix with regression tests; 112/112 tests pass)"
   },
-  "current_task": "E18",
-  "last_completed_task": "E18",
+  "current_task": "E19",
+  "last_completed_task": "E19",
   "status": "ENGINE_RUNNABLE",
   "blocked_reason": null,
   "environment": {
