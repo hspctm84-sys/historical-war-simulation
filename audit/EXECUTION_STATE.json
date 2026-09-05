@@ -23,10 +23,11 @@
     "E18": "passed (viewer provenance guard: embedded scenario byte-identical to repo file, embedded run reproducible by current engine, final states match, geo contract present; v5 verified; 108/108 tests pass)",
     "E19": "passed (3D terrain mesh loader viewer/mesh3d.js + demo page + headless WebGL verification (terrain mesh, 3 unit markers, 0 errors) + UMD factory(root) scoping fix with regression tests; 112/112 tests pass)",
     "E20": "passed (hillshade MBTiles tileset z10-13, 394 tiles 1.2MB, mercator math + end-to-end tests; 115/115 tests pass)",
-    "T12": "passed (per-step unit snapshots in run result, deep-copied history, event-only run_hash preserved - DEM run id ce73083272d8 unchanged; 120/120 tests pass)"
+    "T12": "passed (per-step unit snapshots in run result, deep-copied history, event-only run_hash preserved - DEM run id ce73083272d8 unchanged; 120/120 tests pass)",
+    "T13": "passed (SEA terrain + opt-in sea classification, Hansando 1592 real-DEM naval grid 55x44@0.5km, crane-wing ambush scenario: japan 6000->159 all combat on sea, 127/127 tests, batch 10/10 deterministic)"
   },
-  "current_task": "T12",
-  "last_completed_task": "T12",
+  "current_task": "T13",
+  "last_completed_task": "T13",
   "status": "ENGINE_RUNNABLE",
   "blocked_reason": null,
   "environment": {

@@ -25,9 +25,17 @@ DEFAULT_THRESHOLDS: Dict[str, float] = {
 
 
 def classify_cell(elevation_m: float, thresholds: Optional[Dict[str, float]] = None) -> str:
-    """Classify a single elevation sample into a TerrainType value string."""
+    """Classify a single elevation sample into a TerrainType value string.
+
+    T13: optional thresholds["sea_level"] (meters) classifies elev <= sea_level
+    as SEA (for naval scenarios). Default absent -> legacy behavior (below
+    sea_level -> marsh), so existing land grids are unchanged.
+    """
     t = {**DEFAULT_THRESHOLDS, **(thresholds or {})}
     e = elevation_m
+    if "sea_level" in (thresholds or {}):
+        if e <= float(t["sea_level"]):
+            return TerrainType.SEA.value
     if e < t["sea_level"]:
         return TerrainType.MARSH.value
     if e <= t["marsh_max"]:

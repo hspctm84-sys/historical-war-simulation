@@ -20,7 +20,8 @@
 
   var TERRAIN_COLORS = {
     plains: 0x8fae62, hills: 0xb9a06a, mountain: 0x9c8f86,
-    forest: 0x4c7a45, road: 0xd8c48a, river_crossing: 0x6f9fc4, marsh: 0x7a9b8e
+    forest: 0x4c7a45, road: 0xd8c48a, river_crossing: 0x6f9fc4, marsh: 0x7a9b8e,
+    sea: 0x1e4f7a
   };
   var SIDE_COLORS = { goryeo: 0x0ea5e9, khitan: 0xdc2626, joseon: 0x0ea5e9, japan: 0xdc2626 };
 

@@ -17,6 +17,7 @@ class TerrainType(str, Enum):
     FOREST = "forest"
     RIVER_CROSSING = "river_crossing"
     MARSH = "marsh"
+    SEA = "sea"  # T13: navigable water for naval scenarios (DEM elev <= sea_level)
 
 
 # Base terrain cost table (>= 1.0)
@@ -83,6 +84,20 @@ BASE_TERRAIN_COSTS: Dict[TerrainType, Dict[MobilityClass, float]] = {
         MobilityClass.ARCHER: 2.5,
         MobilityClass.SIEGE: 9.0,
         MobilityClass.SUPPLY_TRAIN: 7.0,
+    },
+    # T13 sea: free for naval classes; land powers cannot maneuver on water
+    # (very high cost = effectively stalled, kept finite so the engine never
+    # divides by zero or hard-blocks legacy land scenarios).
+    TerrainType.SEA: {
+        MobilityClass.WARSHIP: 1.0,
+        MobilityClass.NAVAL_TRANSPORT: 1.0,
+        MobilityClass.INFANTRY: 9.0,
+        MobilityClass.HEAVY_INFANTRY: 9.0,
+        MobilityClass.LIGHT_CAVALRY: 9.0,
+        MobilityClass.HEAVY_CAVALRY: 9.0,
+        MobilityClass.ARCHER: 9.0,
+        MobilityClass.SIEGE: 9.0,
+        MobilityClass.SUPPLY_TRAIN: 9.0,
     },
 }
 

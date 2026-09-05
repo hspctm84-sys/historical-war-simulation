@@ -30,12 +30,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 WINDOW = {"lon_min": 125.0, "lon_max": 125.6, "lat_min": 39.7, "lat_max": 40.3}
 
 
-def sample_dem(dem_paths, cell_km: float):
-    """Sample DEM onto a north-up grid over WINDOW at cell_km resolution."""
+def sample_dem(dem_paths, cell_km: float, window=None):
+    """Sample DEM onto a north-up grid over `window` (default WINDOW) at cell_km resolution."""
     import rasterio
 
-    lon_min, lon_max = WINDOW["lon_min"], WINDOW["lon_max"]
-    lat_min, lat_max = WINDOW["lat_min"], WINDOW["lat_max"]
+    w = window or WINDOW
+    lon_min, lon_max = w["lon_min"], w["lon_max"]
+    lat_min, lat_max = w["lat_min"], w["lat_max"]
     mid_lat = (lat_min + lat_max) / 2.0
     out_w = int(round((lon_max - lon_min) * 111.32 * np.cos(np.radians(mid_lat)) / cell_km))
     out_h = int(round((lat_max - lat_min) * 110.57 / cell_km))
