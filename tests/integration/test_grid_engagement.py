@@ -234,3 +234,48 @@ class TestGujuGridValidationScenario:
         r1 = run_scenario(scenario)
         r2 = run_scenario(scenario)
         assert r1.run_hash == r2.run_hash
+
+
+class TestGujuGridDelayedShockWhatIf:
+    """E13 sensitivity: delaying the Kim Zong-hyeon flank shock from day 3 to
+    day 5 must materially change the outcome (higher Khitan survival, higher
+    Goryeo losses) — the timing of the cavalry strike was decisive."""
+
+    def _load(self, filename: str):
+        repo_root = Path(__file__).parent.parent.parent
+        path = repo_root / "scenarios" / "goryeo_khitan_1019" / filename
+        if not path.exists():
+            pytest.skip(f"{filename} not present")
+        return _build_scenario(_load_scenario(path))
+
+    @staticmethod
+    def _by_id(run):
+        return {u.unit_id: u for u in run.final_units}
+
+    def test_delayed_shock_weakens_goryeo_outcome(self):
+        base = run_scenario(self._load("guju_grid_validation.json"))
+        delayed = run_scenario(self._load("guju_grid_whatif_delayed_shock.json"))
+        b, d = self._by_id(base), self._by_id(delayed)
+
+        # More Khitan survive when the shock is delayed
+        assert d["UNIT-LIAO-KHITAN-MAIN"].personnel_scenario > b["UNIT-LIAO-KHITAN-MAIN"].personnel_scenario
+        # Goryeo main takes materially heavier losses
+        assert d["UNIT-GORYEO-MAIN-GANG"].personnel_scenario < b["UNIT-GORYEO-MAIN-GANG"].personnel_scenario
+
+    def test_delayed_shock_rout_fires_later(self):
+        base = run_scenario(self._load("guju_grid_validation.json"))
+        delayed = run_scenario(self._load("guju_grid_whatif_delayed_shock.json"))
+
+        def rout_step(run):
+            for e in run.events:
+                if e.event_type == "rule_triggered" and "Rout" in e.description:
+                    return e.step
+            return None
+
+        assert rout_step(delayed) > rout_step(base)
+
+    def test_whatif_deterministic(self):
+        scenario = self._load("guju_grid_whatif_delayed_shock.json")
+        r1 = run_scenario(scenario)
+        r2 = run_scenario(scenario)
+        assert r1.run_hash == r2.run_hash

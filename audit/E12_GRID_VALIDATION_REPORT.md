@@ -64,3 +64,32 @@ charter §4 respected).
   tactical detail increases.
 - What-if variant for the grid (delayed cavalry shock) — natural E13 candidate.
 - Georeferenced terrain (data/geospatial is empty) before THREE KINGDOMS phase.
+
+---
+
+# E13 Addendum — Delayed Shock What-If (completed 2026-09-05)
+- **Status**: PASSED — 64/64 tests. Commit-level: engine unchanged; scenario + tests only.
+
+## Artifact: SCN-GUJU-1019-GRID-WHATIF-DELAYED-SHOCK
+Base grid scenario with the Kim Zong-hyeon flank shock delayed from day 3 to
+day 5 (cavalry holds until the order). Khitan initial state correspondingly less
+degraded (supply 0.8 / fatigue 0.4 / morale 0.85 / cohesion 0.85 —
+ASSUMP-GUJU-WHATIF-STATE-01).
+
+## Sensitivity result (war-sim compare, base vs delayed)
+| metric | BASE (shock d3) | DELAYED (shock d5) |
+|---|---|---|
+| Khitan survivors | 75 | 6,775 |
+| Goryeo main losses | ~5,188 | ~21,452 |
+| Goryeo cav losses | 0 | 335 |
+| Rout rule fires | step 3 | step 4 |
+
+Conclusion: the flank-shock timing is decisive — delaying it by two days
+multiplies Khitan escapee count ~90x and quadruples Goryeo losses while the
+final verdict (annihilating rout east through Donggye) holds. This matches the
+historiographical emphasis on the cavalry envelopment's timing.
+
+## Tests added (3)
+- delayed shock weakens Goryeo outcome (survivor/loss inequalities)
+- rout fires later under delay
+- what-if determinism
