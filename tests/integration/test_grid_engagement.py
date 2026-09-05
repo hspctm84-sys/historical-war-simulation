@@ -161,6 +161,56 @@ class TestEngagementRadius:
     """Maneuver contact: units closing within the radius engage without
     occupying the exact same cell (pass-through guard)."""
 
+    def test_pincer_concentrated_fire(self):
+        """E17: two attackers may hit the same defender in one step;
+        each unordered pair resolves at most once."""
+        grid = dict(PLAIN_GRID)
+        grid["engagement_radius_km"] = 6.0
+        scenario = SimulationScenario(
+            scenario_id="SCN-PINCER",
+            name="pincer test",
+            units=[
+                _unit("G1", "goryeo", 4, 2, "attack"),
+                _unit("G2", "goryeo", 8, 2, "attack"),
+                _unit("K1", "khitan", 6, 2, "attack"),
+            ],
+            max_steps=1,
+            seed=11,
+            grid=grid,
+        )
+        result = run_scenario(scenario)
+        combats = [e for e in result.events if e.event_type == "combat_engagement"]
+        # Both Goryeo units attack K1 in the same step (2 engagements)
+        assert len(combats) == 2
+        attackers = {e.payload["attacker_loss"]["unit_id"] for e in combats}
+        assert attackers == {"G1", "G2"}
+        # K1 cannot re-attack an already-resolved pair
+        defenders = {e.payload["defender_loss"]["unit_id"] for e in combats}
+        assert defenders == {"K1"}
+        # K1 took losses from both attackers
+        k1 = next(u for u in result.final_units if u.unit_id == "K1")
+        assert k1.personnel_scenario < 1000
+
+    def test_each_unit_attacks_once_per_step(self):
+        grid = dict(PLAIN_GRID)
+        grid["engagement_radius_km"] = 6.0
+        scenario = SimulationScenario(
+            scenario_id="SCN-ONCE",
+            name="one attack per step",
+            units=[
+                _unit("G1", "goryeo", 5, 2, "attack"),
+                _unit("K1", "khitan", 6, 2, "attack"),
+                _unit("K2", "khitan", 7, 2, "attack"),
+            ],
+            max_steps=1,
+            seed=11,
+            grid=grid,
+        )
+        result = run_scenario(scenario)
+        combats = [e for e in result.events if e.event_type == "combat_engagement"]
+        g_attacks = [e for e in combats if e.payload["attacker_loss"]["unit_id"] == "G1"]
+        assert len(g_attacks) == 1  # G1 attacks nearest (K1), not both
+
     def test_converging_units_engage_within_radius(self):
         grid = dict(PLAIN_GRID)
         grid["engagement_radius_km"] = 8.0

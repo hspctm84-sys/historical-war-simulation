@@ -250,9 +250,17 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
         # 3. Check for contact / combat. With a grid, opposing units engage when
         #    they close within engagement_radius_km (maneuver contact); this
         #    prevents pass-through. Without a grid the legacy exact-position
-        #    contact is preserved. Engagement pairs are resolved strictly in
-        #    scenario unit order — no set iteration — so run hashes are stable
-        #    across processes regardless of PYTHONHASHSEED.
+        #    contact is preserved.
+        #
+        #    E17 pair-based engagement (replaces single-pair-per-step):
+        #      - each unit attacks at most once per step,
+        #      - a defender may be attacked by MULTIPLE attackers (pincer /
+        #        concentrated fire — e.g. Kim Zong-hyeon's cavalry joining the
+        #        melee at Guju),
+        #      - each unordered pair resolves at most once per step,
+        #      - attackers pick their NEAREST eligible enemy (strict <, so
+        #        ties keep scenario order) — fully deterministic, no set
+        #        iteration, run hashes stable across processes.
         if scenario.grid:
             try:
                 engagement_radius_km = max(
@@ -270,58 +278,64 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
             engagement_radius = 0.0
 
         unit_list: List[UnitState] = list(units.values())  # scenario order (deterministic)
-        engaged: set = set()
-        for i in range(len(unit_list)):
-            atk = unit_list[i]
-            if atk.unit_id in engaged:
+        attacked: set = set()   # units that already acted as attacker this step
+        pair_done: set = set()  # frozenset({atk_id, defe_id}) resolved this step
+        for atk in unit_list:
+            if atk.unit_id in attacked:
                 continue
-            for j in range(i + 1, len(unit_list)):
-                defe = unit_list[j]
-                if defe.unit_id in engaged:
+            best = None
+            best_d = None
+            for defe in unit_list:
+                if defe.unit_id == atk.unit_id or defe.side == atk.side:
                     continue
-                if atk.side == defe.side:
+                if frozenset((atk.unit_id, defe.unit_id)) in pair_done:
                     continue
                 dx = defe.position_x - atk.position_x
                 dy = defe.position_y - atk.position_y
-                if (dx * dx + dy * dy) ** 0.5 > engagement_radius:
+                d = (dx * dx + dy * dy) ** 0.5
+                if d > engagement_radius:
                     continue
-                engaged.add(atk.unit_id)
-                engaged.add(defe.unit_id)
-                terrain = _terrain_at(scenario.grid, atk.position_x, atk.position_y)
-                atk_mult = 1.0  # Attacker moves onto terrain at face value
-                def_mult = _defender_terrain_multiplier(terrain, defe.mobility_class)
-                c_res = resolve_combat(
-                    atk, defe, step_index=step,
-                    location=f"({atk.position_x}, {atk.position_y}) [{terrain.value}]",
-                    attacker_terrain_mult=atk_mult,
-                    defender_terrain_mult=def_mult,
-                    seed=scenario.seed + step,
-                )
+                if best_d is None or d < best_d:
+                    best, best_d = defe, d
+            if best is None:
+                continue
+            defe = best
+            attacked.add(atk.unit_id)
+            pair_done.add(frozenset((atk.unit_id, defe.unit_id)))
+            terrain = _terrain_at(scenario.grid, atk.position_x, atk.position_y)
+            atk_mult = 1.0  # Attacker moves onto terrain at face value
+            def_mult = _defender_terrain_multiplier(terrain, defe.mobility_class)
+            c_res = resolve_combat(
+                atk, defe, step_index=step,
+                location=f"({atk.position_x}, {atk.position_y}) [{terrain.value}]",
+                attacker_terrain_mult=atk_mult,
+                defender_terrain_mult=def_mult,
+                seed=scenario.seed + step,
+            )
 
-                # Apply casualties + morale/cohesion/fatigue deltas
-                units[atk.unit_id].personnel_scenario -= c_res.attacker_loss.personnel_lost
-                units[defe.unit_id].personnel_scenario -= c_res.defender_loss.personnel_lost
-                for u, loss in ((units[atk.unit_id], c_res.attacker_loss), (units[defe.unit_id], c_res.defender_loss)):
-                    u.morale = max(0.0, round(u.morale + loss.morale_delta, 3))
-                    u.cohesion = max(0.0, round(u.cohesion + loss.cohesion_delta, 3))
-                    u.fatigue = min(1.0, round(u.fatigue + loss.fatigue_delta, 3))
-                # Routed units retreat
-                if c_res.attacker_loss.routed:
-                    units[atk.unit_id].current_order = "retreat"
-                    units[atk.unit_id].order_target = None
-                if c_res.defender_loss.routed:
-                    units[defe.unit_id].current_order = "retreat"
-                    units[defe.unit_id].order_target = None
+            # Apply casualties + morale/cohesion/fatigue deltas
+            units[atk.unit_id].personnel_scenario -= c_res.attacker_loss.personnel_lost
+            units[defe.unit_id].personnel_scenario -= c_res.defender_loss.personnel_lost
+            for u, loss in ((units[atk.unit_id], c_res.attacker_loss), (units[defe.unit_id], c_res.defender_loss)):
+                u.morale = max(0.0, round(u.morale + loss.morale_delta, 3))
+                u.cohesion = max(0.0, round(u.cohesion + loss.cohesion_delta, 3))
+                u.fatigue = min(1.0, round(u.fatigue + loss.fatigue_delta, 3))
+            # Routed units retreat
+            if c_res.attacker_loss.routed:
+                units[atk.unit_id].current_order = "retreat"
+                units[atk.unit_id].order_target = None
+            if c_res.defender_loss.routed:
+                units[defe.unit_id].current_order = "retreat"
+                units[defe.unit_id].order_target = None
 
-                events.append(
-                    SimulationEvent(
-                        step=step,
-                        event_type="combat_engagement",
-                        description=f"Combat at ({atk.position_x}, {atk.position_y}) [{terrain.value}]: {atk.side} vs {defe.side}. Winner: {c_res.winner_side}",
-                        payload=c_res.model_dump(),
-                    )
+            events.append(
+                SimulationEvent(
+                    step=step,
+                    event_type="combat_engagement",
+                    description=f"Combat at ({atk.position_x}, {atk.position_y}) [{terrain.value}]: {atk.side} vs {defe.side}. Winner: {c_res.winner_side}",
+                    payload=c_res.model_dump(),
                 )
-                break  # attacker fights at most one engagement per step
+            )
 
     # Compute deterministic run hash
     payload_dump = json.dumps([e.model_dump() for e in events], sort_keys=True)

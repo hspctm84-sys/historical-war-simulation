@@ -18,10 +18,11 @@
     "E14": "passed (elevation->terrain grid pipeline core + DEM GeoTIFF CLI wrapper with rasterio, 73/73 tests pass)",
     "E15": "passed (real Copernicus DEM -> georeferenced Guju grid, cell_km movement scaling, DEM validation scenario, 84/84 tests pass)",
     "E16": "passed (terrain viz data pipeline: 100m hillshade PNG, 100m-interval contour GeoJSON, 1km elevation matrix for 3D; nanmedian hole-fill bug fixed by tests; 90/90 tests pass)",
-    "T9": "passed (on-demand war-records query adapters: SillokAdapter (HISTORI_API_KEY env), LocalFixtureAdapter with citation locators, provenance-resolution test enforces every scenario provenance_id resolves; 100/100 tests pass)"
+    "T9": "passed (on-demand war-records query adapters: SillokAdapter (HISTORI_API_KEY env), LocalFixtureAdapter with citation locators, provenance-resolution test enforces every scenario provenance_id resolves; 100/100 tests pass)",
+    "E17": "passed (pair-based engagement: pincer/concentrated fire, each unit attacks once per step, each pair once per step; Kim cav now melee-engages; Guju grid Khitan survivors 75->30, DEM 18078->7232 (closer to Goryeosa record); 102/102 tests pass)"
   },
-  "current_task": "T9",
-  "last_completed_task": "T9",
+  "current_task": "E17",
+  "last_completed_task": "E17",
   "status": "ENGINE_RUNNABLE",
   "blocked_reason": null,
   "environment": {
