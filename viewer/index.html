@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Historical War Simulation - Tactical Replay Viewer</title>
+<style>
+  :root {
+    --bg-dark: #0a0d14;
+    --panel-bg: #121824;
+    --border-color: #26334a;
+    --accent-blue: #38bdf8;
+    --accent-red: #f87171;
+    --accent-gold: #fbbf24;
+    --accent-green: #34d399;
+    --text-primary: #f1f5f9;
+    --text-muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    background: var(--bg-dark);
+    color: var(--text-primary);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border-color);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: var(--text-primary);
+  }
+  .logo span { color: var(--accent-gold); }
+  .scenario-badge {
+    background: #1e293b;
+    border: 1px solid var(--border-color);
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    color: var(--accent-blue);
+  }
+  .main-layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    grid-template-rows: 1fr;
+    overflow: hidden;
+  }
+  .map-container {
+    position: relative;
+    background: #07090e;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .canvas-wrapper {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+    padding: 20px;
+  }
+  canvas {
+    background: #111;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.7);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+  }
+  .controls-bar {
+    background: var(--panel-bg);
+    border-top: 1px solid var(--border-color);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 64px;
+  }
+  .btn {
+    background: #1e293b;
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #334155; border-color: var(--accent-blue); }
+  .btn.primary { background: #0284c7; border-color: #38bdf8; }
+  .btn.primary:hover { background: #0369a1; }
+  .slider-group {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .slider-group input[type=range] {
+    flex: 1;
+    accent-color: var(--accent-blue);
+    cursor: pointer;
+  }
+  .step-label {
+    font-family: monospace;
+    font-size: 0.95rem;
+    color: var(--accent-gold);
+    min-width: 90px;
+    font-weight: bold;
+  }
+  .sidebar {
+    background: var(--panel-bg);
+    border-left: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-section {
+    padding: 14px;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .section-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .units-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .unit-card {
+    background: #0d121c;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 10px;
+  }
+  .unit-card.goryeo { border-left: 4px solid var(--accent-blue); }
+  .unit-card.khitan { border-left: 4px solid var(--accent-red); }
+  .unit-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .unit-name { font-size: 0.9rem; font-weight: 700; }
+  .unit-order {
+    font-size: 0.75rem;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: #1e293b;
+    font-family: monospace;
+  }
+  .unit-order.attack { color: var(--accent-red); }
+  .unit-order.march { color: var(--accent-blue); }
+  .unit-order.retreat { color: var(--accent-gold); }
+  .unit-order.routed { color: #ef4444; font-weight: bold; }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+    font-size: 0.8rem;
+  }
+  .metric-item { display: flex; justify-content: space-between; }
+  .metric-val { font-family: monospace; color: var(--text-primary); }
+  .bar-container {
+    width: 100%;
+    height: 4px;
+    background: #1e293b;
+    border-radius: 2px;
+    margin-top: 4px;
+    overflow: hidden;
+  }
+  .bar-fill { height: 100%; border-radius: 2px; }
+  .bar-fill.blue { background: var(--accent-blue); }
+  .bar-fill.red { background: var(--accent-red); }
+  .bar-fill.gold { background: var(--accent-gold); }
+  .event-feed {
+    flex: 1;
+    padding: 14px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 0.78rem;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #090c12;
+  }
+  .event-entry {
+    padding: 6px 8px;
+    border-radius: 4px;
+    background: #111724;
+    border-left: 3px solid #334155;
+    line-height: 1.4;
+  }
+  .event-entry.combat { border-left-color: var(--accent-red); }
+  .event-entry.rule { border-left-color: var(--accent-gold); }
+  .event-entry.move { border-left-color: var(--accent-blue); }
+  .event-step { color: var(--text-muted); margin-right: 6px; }
+  .legend {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    background: rgba(18, 24, 36, 0.85);
+    backdrop-filter: blur(4px);
+    border: 1px solid var(--border-color);
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    display: flex;
+    gap: 12px;
+    z-index: 10;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-color { width: 10px; height: 10px; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+    </svg>
+    Historical War Sim <span>Tactical Replay</span>
+  </div>
+  <div class="scenario-badge" id="scenarioName">
+    SCN-GUJU-1019-GRID-VALIDATION (Battle of Guju)
+  </div>
+  <div>
+    <input type="file" id="fileInput" accept=".json" style="display:none">
+    <button class="btn" onclick="document.getElementById('fileInput').click()">Open Run JSON</button>
+  </div>
+</header>
+
+<div class="main-layout">
+  <div class="map-container">
+    <div class="legend">
+      <div class="legend-item"><div class="legend-color" style="background:#52525b"></div>산악 (3.5x)</div>
+      <div class="legend-item"><div class="legend-color" style="background:#854d0e"></div>구릉 (2.0x)</div>
+      <div class="legend-item"><div class="legend-color" style="background:#166534"></div>숲 (1.5x)</div>
+      <div class="legend-item"><div class="legend-color" style="background:#365314"></div>평지 (1.0x)</div>
+      <div class="legend-item"><div class="legend-color" style="background:#d97706"></div>도로 (0.5x)</div>
+      <div class="legend-item"><div class="legend-color" style="background:#1e40af"></div>하천 (통과불가)</div>
+    </div>
+    <div class="canvas-wrapper">
+      <canvas id="mapCanvas" width="960" height="480"></canvas>
+    </div>
+    <div class="controls-bar">
+      <button class="btn" id="btnReset">⏮ Reset</button>
+      <button class="btn" id="btnPrev">◀ Prev</button>
+      <button class="btn primary" id="btnPlay">▶ Play</button>
+      <button class="btn" id="btnNext">Next ▶</button>
+      <div class="slider-group">
+        <input type="range" id="stepSlider" min="0" max="8" value="0">
+        <span class="step-label" id="stepDisplay">Step 0 / 8</span>
+      </div>
+      <select class="btn" id="speedSelect">
+        <option value="1500">Speed: 0.7x</option>
+        <option value="900" selected>Speed: 1x</option>
+        <option value="400">Speed: 2x</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="section-title">
+        <span>Order of Battle (참전 부대)</span>
+        <span id="unitCount">3 Units</span>
+      </div>
+      <div class="units-list" id="unitsList">
+      </div>
+    </div>
+
+    <div class="section-title" style="padding: 14px 14px 0 14px; margin-bottom: 0;">
+      <span>Tactical & Combat Events (실시간 전황 기록)</span>
+      <span style="color:var(--accent-blue)" id="eventCount">0</span>
+    </div>
+    <div class="event-feed" id="eventFeed">
+    </div>
+  </div>
+</div>
+
+<script>
+let scenario = {"scenario_id": "SCN-GUJU-1019-GRID-VALIDATION", "name": "Battle of Guju (1019) - Grid Maneuver Validation (Gang Gam-chan vs Xiao Baiya)", "max_steps": 8, "seed": 1019, "grid": {"width": 48, "height": 24, "engagement_radius_km": 2.0, "retreat_edge": "east", "rows": [["mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain"], ["mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain"], ["mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain"], ["mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain"], ["hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills"], ["hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills"], ["hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills"], ["plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "forest", "forest", "forest", "forest", "forest", "forest"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "forest", "forest", "forest", "forest", "forest", "forest"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "forest", "forest", "forest", "forest", "forest", "forest"], ["plains", "plains", "plains", "plains", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "forest", "forest", "forest", "forest", "forest", "forest"], ["plains", "plains", "plains", "plains", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "forest", "forest", "forest", "forest", "forest", "forest"], ["plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "forest", "forest", "forest", "forest", "forest", "forest"], ["plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills"], ["hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills"]]}, "units": [{"unit_id": "UNIT-GORYEO-MAIN-GANG", "side": "goryeo", "mobility_class": "heavy_infantry", "personnel_min": 100000, "personnel_max": 208000, "personnel_scenario": 150000, "position_x": 10.0, "position_y": 12.0, "location_name": "Guju Plain (center-west)", "supply_level": 0.9, "fatigue": 0.2, "morale": 0.95, "cohesion": 0.9, "readiness": 0.95, "current_order": "attack", "order_target": "UNIT-LIAO-KHITAN-MAIN", "provenance_ids": ["SRC-GORYEOSA-GANGGAMCHAN-01"], "assumption_ids": ["ASSUMP-GUJU-GRID-SCALE-01", "ASSUMP-GUJU-STARTPOS-01"]}, {"unit_id": "UNIT-GORYEO-CAV-KIM", "side": "goryeo", "mobility_class": "heavy_cavalry", "personnel_min": 8000, "personnel_max": 12000, "personnel_scenario": 10000, "position_x": 12.0, "position_y": 5.0, "location_name": "Georyusan Foothills (flank cover)", "supply_level": 1.0, "fatigue": 0.1, "morale": 1.0, "cohesion": 1.0, "readiness": 1.0, "current_order": "attack", "order_target": "UNIT-LIAO-KHITAN-MAIN", "provenance_ids": ["SRC-GORYEOSA-KIMZONGHYEON-01"], "assumption_ids": ["ASSUMP-GUJU-GRID-SCALE-01", "ASSUMP-GUJU-STARTPOS-02"]}, {"unit_id": "UNIT-LIAO-KHITAN-MAIN", "side": "khitan", "mobility_class": "heavy_cavalry", "personnel_min": 80000, "personnel_max": 120000, "personnel_scenario": 100000, "position_x": 36.0, "position_y": 17.0, "location_name": "Guju-Donggye Road (north column)", "supply_level": 0.5, "fatigue": 0.6, "morale": 0.75, "cohesion": 0.8, "readiness": 0.8, "current_order": "attack", "order_target": "UNIT-GORYEO-MAIN-GANG", "provenance_ids": ["SRC-LIAOSHI-XIAOPAIYA-01"], "assumption_ids": ["ASSUMP-GUJU-GRID-SCALE-01", "ASSUMP-GUJU-STARTPOS-03"]}], "if_rules": [{"rule_id": "RULE-KIM-CAV-SHOCK", "name": "Kim Zong-hyeon Cavalry Flank Shock (rear attack)", "condition_expr": "step == 3", "actions": [{"action_type": "modify_morale", "target_unit_id": "UNIT-LIAO-KHITAN-MAIN", "value": -0.35}, {"action_type": "modify_fatigue", "target_unit_id": "UNIT-LIAO-KHITAN-MAIN", "value": 0.3}], "assumption_id": "ASSUMP-GUJU-CAVSHOCK-01"}, {"rule_id": "RULE-KHITAN-ROUT", "name": "Khitan Rout on Morale Collapse", "condition_expr": "UNIT-LIAO-KHITAN-MAIN.morale < 0.45", "actions": [{"action_type": "retreat", "target_unit_id": "UNIT-LIAO-KHITAN-MAIN"}]}], "notes": "Grid scale assumption: 1 cell = 1 km (compressed tactical validation map; movement km/step per KM_PER_STEP_BY_MOBILITY applied directly on grid units). Terrain layout is a SIMULATION_ASSUMPTION abstraction: Georyusan ridge (north), Guju plain (center), Guju-Donggye road (row 17-18), Donggye valley forest (east kill-zone), west river crossing. Positions are assumption-based starting dispositions, not georeferenced coordinates. Retreat edge set to east per historical Donggye valley flight. If-rules carry assumption IDs."};
+let run = {"completed_steps": 8, "events": [{"description": "UNIT-GORYEO-MAIN-GANG supply_level: 0.9 -> 0.85 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.85, "old_value": 0.9, "reason": "daily_consumption", "step_index": 1, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 1}, {"description": "UNIT-GORYEO-MAIN-GANG fatigue: 0.2 -> 0.5 (combat_strain)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 0.5, "old_value": 0.2, "reason": "combat_strain", "step_index": 1, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 1}, {"description": "UNIT-GORYEO-MAIN-GANG readiness: 0.95 -> 1.0 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 1.0, "old_value": 0.95, "reason": "derived_from_supply_and_fatigue", "step_index": 1, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 1}, {"description": "UNIT-GORYEO-CAV-KIM supply_level: 1.0 -> 0.95 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.95, "old_value": 1.0, "reason": "daily_consumption", "step_index": 1, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 1}, {"description": "UNIT-GORYEO-CAV-KIM fatigue: 0.1 -> 0.4 (combat_strain)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 0.4, "old_value": 0.1, "reason": "combat_strain", "step_index": 1, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 1}, {"description": "UNIT-LIAO-KHITAN-MAIN supply_level: 0.5 -> 0.45 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.45, "old_value": 0.5, "reason": "daily_consumption", "step_index": 1, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 1}, {"description": "UNIT-LIAO-KHITAN-MAIN fatigue: 0.6 -> 0.9 (combat_strain)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 0.9, "old_value": 0.6, "reason": "combat_strain", "step_index": 1, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 1}, {"description": "UNIT-LIAO-KHITAN-MAIN readiness: 0.8 -> 0.68 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 0.68, "old_value": 0.8, "reason": "derived_from_supply_and_fatigue", "step_index": 1, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 1}, {"description": "UNIT-GORYEO-MAIN-GANG moved 11.25 km toward UNIT-LIAO-KHITAN-MAIN on plains (cost 1.2) -> (21.048, 14.125)", "event_type": "movement", "payload": {"km_moved": 11.25, "new_position": [21.048, 14.125], "target": "UNIT-LIAO-KHITAN-MAIN", "terrain": "plains", "terrain_cost": 1.2, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 1}, {"description": "UNIT-GORYEO-CAV-KIM moved 11.64 km toward UNIT-LIAO-KHITAN-MAIN on hills (cost 2.2) -> (22.408, 10.204)", "event_type": "movement", "payload": {"km_moved": 11.636, "new_position": [22.408, 10.204], "target": "UNIT-LIAO-KHITAN-MAIN", "terrain": "hills", "terrain_cost": 2.2, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 1}, {"description": "UNIT-LIAO-KHITAN-MAIN moved 15.23 km toward UNIT-GORYEO-MAIN-GANG on road (cost 0.9) -> (21.048, 14.125)", "event_type": "movement", "payload": {"km_moved": 15.226, "new_position": [21.048, 14.125], "target": "UNIT-GORYEO-MAIN-GANG", "terrain": "road", "terrain_cost": 0.9, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 1}, {"description": "Combat at (21.048, 14.125) [plains]: goryeo vs khitan. Winner: goryeo", "event_type": "combat_engagement", "payload": {"attacker_loss": {"cohesion_delta": -0.011, "fatigue_delta": 0.3, "morale_delta": -0.013, "personnel_lost": 3941, "routed": false, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "attacker_power": 109012.5, "defender_loss": {"cohesion_delta": -0.219, "fatigue_delta": 0.3, "morale_delta": -0.274, "personnel_lost": 54807, "routed": false, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "defender_power": 23868.0, "intensity": "battle", "location": "(21.048, 14.125) [plains]", "step_index": 1, "winner_side": "goryeo"}, "step": 1}, {"description": "UNIT-GORYEO-MAIN-GANG supply_level: 0.85 -> 0.8 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.8, "old_value": 0.85, "reason": "daily_consumption", "step_index": 2, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 2}, {"description": "UNIT-GORYEO-MAIN-GANG fatigue: 0.8 -> 1.0 (combat_strain)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 1.0, "old_value": 0.8, "reason": "combat_strain", "step_index": 2, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 2}, {"description": "UNIT-GORYEO-MAIN-GANG readiness: 1.0 -> 0.6 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 0.6, "old_value": 1.0, "reason": "derived_from_supply_and_fatigue", "step_index": 2, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 2}, {"description": "UNIT-GORYEO-CAV-KIM supply_level: 0.95 -> 0.9 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.9, "old_value": 0.95, "reason": "daily_consumption", "step_index": 2, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 2}, {"description": "UNIT-GORYEO-CAV-KIM fatigue: 0.4 -> 0.7 (combat_strain)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 0.7, "old_value": 0.4, "reason": "combat_strain", "step_index": 2, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 2}, {"description": "UNIT-GORYEO-CAV-KIM readiness: 1.0 -> 0.84 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 0.84, "old_value": 1.0, "reason": "derived_from_supply_and_fatigue", "step_index": 2, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 2}, {"description": "UNIT-LIAO-KHITAN-MAIN supply_level: 0.45 -> 0.4 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.4, "old_value": 0.45, "reason": "daily_consumption", "step_index": 2, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 2}, {"description": "UNIT-LIAO-KHITAN-MAIN readiness: 0.68 -> 0.6 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 0.6, "old_value": 0.68, "reason": "derived_from_supply_and_fatigue", "step_index": 2, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 2}, {"description": "UNIT-GORYEO-CAV-KIM moved 4.15 km toward UNIT-LIAO-KHITAN-MAIN on plains (cost 1.1) -> (21.048, 14.125)", "event_type": "movement", "payload": {"km_moved": 4.15, "new_position": [21.048, 14.125], "target": "UNIT-LIAO-KHITAN-MAIN", "terrain": "plains", "terrain_cost": 1.1, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 2}, {"description": "Combat at (21.048, 14.125) [plains]: goryeo vs khitan. Winner: goryeo", "event_type": "combat_engagement", "payload": {"attacker_loss": {"cohesion_delta": -0.003, "fatigue_delta": 0.3, "morale_delta": -0.004, "personnel_lost": 1170, "routed": false, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "attacker_power": 58399.74, "defender_loss": {"cohesion_delta": -0.24, "fatigue_delta": 0.3, "morale_delta": -0.3, "personnel_lost": 27115, "routed": false, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "defender_power": 3899.5, "intensity": "battle", "location": "(21.048, 14.125) [plains]", "step_index": 2, "winner_side": "goryeo"}, "step": 2}, {"description": "Rule 'Kim Zong-hyeon Cavalry Flank Shock (rear attack)' triggered on UNIT-LIAO-KHITAN-MAIN: modify_morale -> -0.35", "event_type": "rule_triggered", "payload": {"action": "modify_morale", "rule_id": "RULE-KIM-CAV-SHOCK", "rule_name": "Kim Zong-hyeon Cavalry Flank Shock (rear attack)", "step": 3, "target_unit": "UNIT-LIAO-KHITAN-MAIN", "value": -0.35}, "step": 3}, {"description": "Rule 'Kim Zong-hyeon Cavalry Flank Shock (rear attack)' triggered on UNIT-LIAO-KHITAN-MAIN: modify_fatigue -> 0.3", "event_type": "rule_triggered", "payload": {"action": "modify_fatigue", "rule_id": "RULE-KIM-CAV-SHOCK", "rule_name": "Kim Zong-hyeon Cavalry Flank Shock (rear attack)", "step": 3, "target_unit": "UNIT-LIAO-KHITAN-MAIN", "value": 0.3}, "step": 3}, {"description": "Rule 'Khitan Rout on Morale Collapse' triggered on UNIT-LIAO-KHITAN-MAIN: retreat -> None", "event_type": "rule_triggered", "payload": {"action": "retreat", "rule_id": "RULE-KHITAN-ROUT", "rule_name": "Khitan Rout on Morale Collapse", "step": 3, "target_unit": "UNIT-LIAO-KHITAN-MAIN", "value": null}, "step": 3}, {"description": "UNIT-GORYEO-MAIN-GANG supply_level: 0.8 -> 0.75 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.75, "old_value": 0.8, "reason": "daily_consumption", "step_index": 3, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 3}, {"description": "UNIT-GORYEO-CAV-KIM supply_level: 0.9 -> 0.85 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.85, "old_value": 0.9, "reason": "daily_consumption", "step_index": 3, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 3}, {"description": "UNIT-GORYEO-CAV-KIM fatigue: 0.7 -> 1.0 (combat_strain)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 1.0, "old_value": 0.7, "reason": "combat_strain", "step_index": 3, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 3}, {"description": "UNIT-GORYEO-CAV-KIM readiness: 0.84 -> 0.6 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 0.6, "old_value": 0.84, "reason": "derived_from_supply_and_fatigue", "step_index": 3, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 3}, {"description": "UNIT-LIAO-KHITAN-MAIN supply_level: 0.4 -> 0.35 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.35, "old_value": 0.4, "reason": "daily_consumption", "step_index": 3, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 3}, {"description": "UNIT-LIAO-KHITAN-MAIN fatigue: 1.0 -> 0.8 (rest_and_recovery)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 0.8, "old_value": 1.0, "reason": "rest_and_recovery", "step_index": 3, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 3}, {"description": "UNIT-LIAO-KHITAN-MAIN readiness: 0.6 -> 0.76 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 0.76, "old_value": 0.6, "reason": "derived_from_supply_and_fatigue", "step_index": 3, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 3}, {"description": "UNIT-LIAO-KHITAN-MAIN moved 17.45 km toward retreat_edge:east on plains (cost 1.1) -> (38.503, 14.125)", "event_type": "movement", "payload": {"km_moved": 17.455, "new_position": [38.503, 14.125], "target": "retreat_edge:east", "terrain": "plains", "terrain_cost": 1.1, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 3}, {"description": "UNIT-GORYEO-MAIN-GANG supply_level: 0.75 -> 0.7 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.7, "old_value": 0.75, "reason": "daily_consumption", "step_index": 4, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 4}, {"description": "UNIT-GORYEO-CAV-KIM supply_level: 0.85 -> 0.8 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.8, "old_value": 0.85, "reason": "daily_consumption", "step_index": 4, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 4}, {"description": "UNIT-LIAO-KHITAN-MAIN supply_level: 0.35 -> 0.3 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.3, "old_value": 0.35, "reason": "daily_consumption", "step_index": 4, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 4}, {"description": "UNIT-LIAO-KHITAN-MAIN fatigue: 0.8 -> 0.6 (rest_and_recovery)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 0.6, "old_value": 0.8, "reason": "rest_and_recovery", "step_index": 4, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 4}, {"description": "UNIT-LIAO-KHITAN-MAIN readiness: 0.76 -> 0.92 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 0.92, "old_value": 0.76, "reason": "derived_from_supply_and_fatigue", "step_index": 4, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 4}, {"description": "UNIT-GORYEO-MAIN-GANG moved 7.5 km toward UNIT-LIAO-KHITAN-MAIN on plains (cost 1.2) -> (28.548, 14.125)", "event_type": "movement", "payload": {"km_moved": 7.5, "new_position": [28.548, 14.125], "target": "UNIT-LIAO-KHITAN-MAIN", "terrain": "plains", "terrain_cost": 1.2, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 4}, {"description": "UNIT-GORYEO-CAV-KIM moved 14.55 km toward UNIT-LIAO-KHITAN-MAIN on plains (cost 1.1) -> (35.593, 14.125)", "event_type": "movement", "payload": {"km_moved": 14.545, "new_position": [35.593, 14.125], "target": "UNIT-LIAO-KHITAN-MAIN", "terrain": "plains", "terrain_cost": 1.1, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 4}, {"description": "UNIT-LIAO-KHITAN-MAIN moved 8.5 km toward retreat_edge:east on plains (cost 1.1) -> (47.0, 14.125)", "event_type": "movement", "payload": {"km_moved": 8.497, "new_position": [47.0, 14.125], "target": "retreat_edge:east", "terrain": "plains", "terrain_cost": 1.1, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 4}, {"description": "UNIT-GORYEO-MAIN-GANG supply_level: 0.7 -> 0.65 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.65, "old_value": 0.7, "reason": "daily_consumption", "step_index": 5, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 5}, {"description": "UNIT-GORYEO-CAV-KIM supply_level: 0.8 -> 0.75 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.75, "old_value": 0.8, "reason": "daily_consumption", "step_index": 5, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 5}, {"description": "UNIT-LIAO-KHITAN-MAIN supply_level: 0.3 -> 0.25 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.25, "old_value": 0.3, "reason": "daily_consumption", "step_index": 5, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 5}, {"description": "UNIT-LIAO-KHITAN-MAIN fatigue: 0.6 -> 0.4 (rest_and_recovery)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 0.4, "old_value": 0.6, "reason": "rest_and_recovery", "step_index": 5, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 5}, {"description": "UNIT-LIAO-KHITAN-MAIN readiness: 0.92 -> 0.925 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 0.925, "old_value": 0.92, "reason": "derived_from_supply_and_fatigue", "step_index": 5, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 5}, {"description": "UNIT-GORYEO-MAIN-GANG moved 7.5 km toward UNIT-LIAO-KHITAN-MAIN on plains (cost 1.2) -> (36.048, 14.125)", "event_type": "movement", "payload": {"km_moved": 7.5, "new_position": [36.048, 14.125], "target": "UNIT-LIAO-KHITAN-MAIN", "terrain": "plains", "terrain_cost": 1.2, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 5}, {"description": "UNIT-GORYEO-CAV-KIM moved 11.41 km toward UNIT-LIAO-KHITAN-MAIN on plains (cost 1.1) -> (47.0, 14.125)", "event_type": "movement", "payload": {"km_moved": 11.407, "new_position": [47.0, 14.125], "target": "UNIT-LIAO-KHITAN-MAIN", "terrain": "plains", "terrain_cost": 1.1, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 5}, {"description": "Combat at (47.0, 14.125) [forest]: goryeo vs khitan. Winner: goryeo", "event_type": "combat_engagement", "payload": {"attacker_loss": {"cohesion_delta": -0.003, "fatigue_delta": 0.3, "morale_delta": -0.004, "personnel_lost": 76, "routed": false, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "attacker_power": 4500.0, "defender_loss": {"cohesion_delta": -0.24, "fatigue_delta": 0.3, "morale_delta": -0.3, "personnel_lost": 10846, "routed": false, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "defender_power": 285.11, "intensity": "battle", "location": "(47.0, 14.125) [forest]", "step_index": 5, "winner_side": "goryeo"}, "step": 5}, {"description": "UNIT-GORYEO-MAIN-GANG supply_level: 0.65 -> 0.6 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.6, "old_value": 0.65, "reason": "daily_consumption", "step_index": 6, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 6}, {"description": "UNIT-GORYEO-CAV-KIM supply_level: 0.75 -> 0.7 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.7, "old_value": 0.75, "reason": "daily_consumption", "step_index": 6, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 6}, {"description": "UNIT-LIAO-KHITAN-MAIN supply_level: 0.25 -> 0.2 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.2, "old_value": 0.25, "reason": "daily_consumption", "step_index": 6, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 6}, {"description": "UNIT-LIAO-KHITAN-MAIN fatigue: 0.7 -> 0.5 (rest_and_recovery)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 0.5, "old_value": 0.7, "reason": "rest_and_recovery", "step_index": 6, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 6}, {"description": "UNIT-LIAO-KHITAN-MAIN readiness: 0.925 -> 0.85 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 0.85, "old_value": 0.925, "reason": "derived_from_supply_and_fatigue", "step_index": 6, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 6}, {"description": "UNIT-GORYEO-MAIN-GANG moved 7.5 km toward UNIT-LIAO-KHITAN-MAIN on plains (cost 1.2) -> (43.548, 14.125)", "event_type": "movement", "payload": {"km_moved": 7.5, "new_position": [43.548, 14.125], "target": "UNIT-LIAO-KHITAN-MAIN", "terrain": "plains", "terrain_cost": 1.2, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 6}, {"description": "Combat at (47.0, 14.125) [forest]: goryeo vs khitan. Winner: goryeo", "event_type": "combat_engagement", "payload": {"attacker_loss": {"cohesion_delta": -0.0, "fatigue_delta": 0.3, "morale_delta": -0.0, "personnel_lost": 7, "routed": false, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "attacker_power": 4138.95, "defender_loss": {"cohesion_delta": -0.24, "fatigue_delta": 0.3, "morale_delta": -0.3, "personnel_lost": 4339, "routed": false, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "defender_power": 24.83, "intensity": "battle", "location": "(47.0, 14.125) [forest]", "step_index": 6, "winner_side": "goryeo"}, "step": 6}, {"description": "UNIT-GORYEO-MAIN-GANG supply_level: 0.6 -> 0.55 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.55, "old_value": 0.6, "reason": "daily_consumption", "step_index": 7, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 7}, {"description": "UNIT-GORYEO-CAV-KIM supply_level: 0.7 -> 0.65 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.65, "old_value": 0.7, "reason": "daily_consumption", "step_index": 7, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 7}, {"description": "UNIT-LIAO-KHITAN-MAIN supply_level: 0.2 -> 0.15 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.15, "old_value": 0.2, "reason": "daily_consumption", "step_index": 7, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 7}, {"description": "UNIT-LIAO-KHITAN-MAIN fatigue: 0.8 -> 0.6 (rest_and_recovery)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 0.6, "old_value": 0.8, "reason": "rest_and_recovery", "step_index": 7, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 7}, {"description": "UNIT-LIAO-KHITAN-MAIN readiness: 0.85 -> 0.695 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 0.695, "old_value": 0.85, "reason": "derived_from_supply_and_fatigue", "step_index": 7, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 7}, {"description": "UNIT-GORYEO-MAIN-GANG moved 3.45 km toward UNIT-LIAO-KHITAN-MAIN on forest (cost 2.0) -> (47.0, 14.125)", "event_type": "movement", "payload": {"km_moved": 3.452, "new_position": [47.0, 14.125], "target": "UNIT-LIAO-KHITAN-MAIN", "terrain": "forest", "terrain_cost": 2.0, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 7}, {"description": "Combat at (47.0, 14.125) [forest]: goryeo vs khitan. Winner: goryeo", "event_type": "combat_engagement", "payload": {"attacker_loss": {"cohesion_delta": -0.0, "fatigue_delta": 0.3, "morale_delta": -0.0, "personnel_lost": 3, "routed": false, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "attacker_power": 39524.35, "defender_loss": {"cohesion_delta": -0.24, "fatigue_delta": 0.3, "morale_delta": -0.3, "personnel_lost": 1735, "routed": false, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "defender_power": 8.04, "intensity": "battle", "location": "(47.0, 14.125) [forest]", "step_index": 7, "winner_side": "goryeo"}, "step": 7}, {"description": "UNIT-GORYEO-MAIN-GANG supply_level: 0.55 -> 0.5 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.5, "old_value": 0.55, "reason": "daily_consumption", "step_index": 8, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "step": 8}, {"description": "UNIT-GORYEO-CAV-KIM supply_level: 0.65 -> 0.6 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.6, "old_value": 0.65, "reason": "daily_consumption", "step_index": 8, "unit_id": "UNIT-GORYEO-CAV-KIM"}, "step": 8}, {"description": "UNIT-LIAO-KHITAN-MAIN supply_level: 0.15 -> 0.1 (daily_consumption)", "event_type": "logistics_delta", "payload": {"field_name": "supply_level", "new_value": 0.1, "old_value": 0.15, "reason": "daily_consumption", "step_index": 8, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 8}, {"description": "UNIT-LIAO-KHITAN-MAIN fatigue: 0.9 -> 0.7 (rest_and_recovery)", "event_type": "logistics_delta", "payload": {"field_name": "fatigue", "new_value": 0.7, "old_value": 0.9, "reason": "rest_and_recovery", "step_index": 8, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 8}, {"description": "UNIT-LIAO-KHITAN-MAIN readiness: 0.695 -> 0.54 (derived_from_supply_and_fatigue)", "event_type": "logistics_delta", "payload": {"field_name": "readiness", "new_value": 0.54, "old_value": 0.695, "reason": "derived_from_supply_and_fatigue", "step_index": 8, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "step": 8}, {"description": "Combat at (47.0, 14.125) [forest]: goryeo vs khitan. Winner: goryeo", "event_type": "combat_engagement", "payload": {"attacker_loss": {"cohesion_delta": -0.0, "fatigue_delta": 0.3, "morale_delta": -0.0, "personnel_lost": 1, "routed": false, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, "attacker_power": 35930.48, "defender_loss": {"cohesion_delta": -0.24, "fatigue_delta": 0.3, "morale_delta": -0.3, "personnel_lost": 694, "routed": false, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}, "defender_power": 2.5, "intensity": "battle", "location": "(47.0, 14.125) [forest]", "step_index": 8, "winner_side": "goryeo"}, "step": 8}], "final_units": [{"assumption_ids": ["ASSUMP-GUJU-GRID-SCALE-01", "ASSUMP-GUJU-STARTPOS-01"], "cohesion": 0.886, "current_order": "attack", "fatigue": 1.0, "location_name": "Guju Plain (center-west)", "mobility_class": "heavy_infantry", "morale": 0.933, "order_target": "UNIT-LIAO-KHITAN-MAIN", "parent_command": null, "personnel_max": 208000, "personnel_min": 100000, "personnel_scenario": 144885, "position_x": 47.0, "position_y": 14.125, "provenance_ids": ["SRC-GORYEOSA-GANGGAMCHAN-01"], "readiness": 0.6, "side": "goryeo", "supply_level": 0.5, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, {"assumption_ids": ["ASSUMP-GUJU-GRID-SCALE-01", "ASSUMP-GUJU-STARTPOS-02"], "cohesion": 0.997, "current_order": "attack", "fatigue": 1.0, "location_name": "Georyusan Foothills (flank cover)", "mobility_class": "heavy_cavalry", "morale": 0.996, "order_target": "UNIT-LIAO-KHITAN-MAIN", "parent_command": null, "personnel_max": 12000, "personnel_min": 8000, "personnel_scenario": 9917, "position_x": 47.0, "position_y": 14.125, "provenance_ids": ["SRC-GORYEOSA-KIMZONGHYEON-01"], "readiness": 0.6, "side": "goryeo", "supply_level": 0.6, "unit_id": "UNIT-GORYEO-CAV-KIM"}, {"assumption_ids": ["ASSUMP-GUJU-GRID-SCALE-01", "ASSUMP-GUJU-STARTPOS-03"], "cohesion": 0.0, "current_order": "retreat", "fatigue": 1.0, "location_name": "Guju-Donggye Road (north column)", "mobility_class": "heavy_cavalry", "morale": 0.0, "order_target": null, "parent_command": null, "personnel_max": 120000, "personnel_min": 80000, "personnel_scenario": 464, "position_x": 47.0, "position_y": 14.125, "provenance_ids": ["SRC-LIAOSHI-XIAOPAIYA-01"], "readiness": 0.54, "side": "khitan", "supply_level": 0.1, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}], "run_hash": "40858573a84ad31ec40dde5d75d1322228e563ceee1d76bbe92ff8e38ecb8b7b", "run_id": "RUN-SCN-GUJU-1019-GRID-VALIDATION-40858573a84a", "scenario": {"grid": {"engagement_radius_km": 2.0, "height": 24, "retreat_edge": "east", "rows": [["mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain"], ["mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain"], ["mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain"], ["mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain", "mountain"], ["hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills"], ["hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills"], ["hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills"], ["plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "forest", "forest", "forest", "forest", "forest", "forest"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "forest", "forest", "forest", "forest", "forest", "forest"], ["river_crossing", "river_crossing", "river_crossing", "river_crossing", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "forest", "forest", "forest", "forest", "forest", "forest"], ["plains", "plains", "plains", "plains", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "forest", "forest", "forest", "forest", "forest", "forest"], ["plains", "plains", "plains", "plains", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "road", "forest", "forest", "forest", "forest", "forest", "forest"], ["plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "forest", "forest", "forest", "forest", "forest", "forest"], ["plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains", "plains"], ["hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills"], ["hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills", "hills"]], "width": 48}, "if_rules": [{"actions": [{"action_type": "modify_morale", "extra_payload": {}, "target_unit_id": "UNIT-LIAO-KHITAN-MAIN", "value": -0.35}, {"action_type": "modify_fatigue", "extra_payload": {}, "target_unit_id": "UNIT-LIAO-KHITAN-MAIN", "value": 0.3}], "assumption_id": "ASSUMP-GUJU-CAVSHOCK-01", "condition_expr": "step == 3", "fired": false, "name": "Kim Zong-hyeon Cavalry Flank Shock (rear attack)", "recurring": false, "rule_id": "RULE-KIM-CAV-SHOCK"}, {"actions": [{"action_type": "retreat", "extra_payload": {}, "target_unit_id": "UNIT-LIAO-KHITAN-MAIN", "value": null}], "assumption_id": null, "condition_expr": "UNIT-LIAO-KHITAN-MAIN.morale < 0.45", "fired": false, "name": "Khitan Rout on Morale Collapse", "recurring": false, "rule_id": "RULE-KHITAN-ROUT"}], "max_steps": 8, "name": "Battle of Guju (1019) - Grid Maneuver Validation (Gang Gam-chan vs Xiao Baiya)", "scenario_id": "SCN-GUJU-1019-GRID-VALIDATION", "seed": 1019, "units": [{"assumption_ids": ["ASSUMP-GUJU-GRID-SCALE-01", "ASSUMP-GUJU-STARTPOS-01"], "cohesion": 0.9, "current_order": "attack", "fatigue": 0.2, "location_name": "Guju Plain (center-west)", "mobility_class": "heavy_infantry", "morale": 0.95, "order_target": "UNIT-LIAO-KHITAN-MAIN", "parent_command": null, "personnel_max": 208000, "personnel_min": 100000, "personnel_scenario": 150000, "position_x": 10.0, "position_y": 12.0, "provenance_ids": ["SRC-GORYEOSA-GANGGAMCHAN-01"], "readiness": 0.95, "side": "goryeo", "supply_level": 0.9, "unit_id": "UNIT-GORYEO-MAIN-GANG"}, {"assumption_ids": ["ASSUMP-GUJU-GRID-SCALE-01", "ASSUMP-GUJU-STARTPOS-02"], "cohesion": 1.0, "current_order": "attack", "fatigue": 0.1, "location_name": "Georyusan Foothills (flank cover)", "mobility_class": "heavy_cavalry", "morale": 1.0, "order_target": "UNIT-LIAO-KHITAN-MAIN", "parent_command": null, "personnel_max": 12000, "personnel_min": 8000, "personnel_scenario": 10000, "position_x": 12.0, "position_y": 5.0, "provenance_ids": ["SRC-GORYEOSA-KIMZONGHYEON-01"], "readiness": 1.0, "side": "goryeo", "supply_level": 1.0, "unit_id": "UNIT-GORYEO-CAV-KIM"}, {"assumption_ids": ["ASSUMP-GUJU-GRID-SCALE-01", "ASSUMP-GUJU-STARTPOS-03"], "cohesion": 0.8, "current_order": "attack", "fatigue": 0.6, "location_name": "Guju-Donggye Road (north column)", "mobility_class": "heavy_cavalry", "morale": 0.75, "order_target": "UNIT-GORYEO-MAIN-GANG", "parent_command": null, "personnel_max": 120000, "personnel_min": 80000, "personnel_scenario": 100000, "position_x": 36.0, "position_y": 17.0, "provenance_ids": ["SRC-LIAOSHI-XIAOPAIYA-01"], "readiness": 0.8, "side": "khitan", "supply_level": 0.5, "unit_id": "UNIT-LIAO-KHITAN-MAIN"}]}, "scenario_id": "SCN-GUJU-1019-GRID-VALIDATION"};
+
+let currentStep = 0;
+let isPlaying = false;
+let playInterval = null;
+
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+const slider = document.getElementById('stepSlider');
+const stepDisplay = document.getElementById('stepDisplay');
+const btnPlay = document.getElementById('btnPlay');
+const unitsList = document.getElementById('unitsList');
+const eventFeed = document.getElementById('eventFeed');
+
+const TERRAIN_COLORS = {
+  'mountain': '#3f3f46',
+  'hill': '#713f12',
+  'forest': '#14532d',
+  'plain': '#365314',
+  'road': '#b45309',
+  'river': '#1d4ed8'
+};
+
+let unitStatesByStep = [];
+
+function parseUnitStates() {
+  const maxSteps = scenario.max_steps || run.completed_steps || 8;
+  unitStatesByStep = [];
+  
+  let currentUnits = {};
+  scenario.units.forEach(u => {
+    currentUnits[u.unit_id] = {
+      ...u,
+      initial_personnel: u.personnel_scenario || u.personnel_min,
+      current_personnel: u.personnel_scenario || u.personnel_min,
+      pos_x: u.position_x,
+      pos_y: u.position_y,
+      order: u.current_order || 'hold',
+      losses: 0
+    };
+  });
+  unitStatesByStep.push(JSON.parse(JSON.stringify(currentUnits)));
+
+  for (let s = 1; s <= maxSteps; s++) {
+    const stepEvents = (run.events || []).filter(e => e.step === s);
+    stepEvents.forEach(e => {
+      const p = e.payload || {};
+      const uid = p.unit_id;
+      if (e.event_type === 'movement' && currentUnits[uid]) {
+        currentUnits[uid].pos_x = p.new_x !== undefined ? p.new_x : currentUnits[uid].pos_x;
+        currentUnits[uid].pos_y = p.new_y !== undefined ? p.new_y : currentUnits[uid].pos_y;
+      } else if (e.event_type === 'combat_engagement') {
+        const att = currentUnits[p.attacker_id];
+        const def = currentUnits[p.defender_id];
+        if (att) {
+          att.current_personnel = Math.max(0, att.current_personnel - (p.attacker_casualties || 0));
+          att.losses += (p.attacker_casualties || 0);
+          if (p.attacker_morale_after !== undefined) att.morale = p.attacker_morale_after;
+        }
+        if (def) {
+          def.current_personnel = Math.max(0, def.current_personnel - (p.defender_casualties || 0));
+          def.losses += (p.defender_casualties || 0);
+          if (p.defender_morale_after !== undefined) def.morale = p.defender_morale_after;
+        }
+      } else if (e.event_type === 'rule_triggered') {
+        const targetId = p.unit_id || (p.actions && p.actions[0] && p.actions[0].target_unit);
+        if (targetId && currentUnits[targetId]) {
+          if (p.rule_id && p.rule_id.includes('ROUT')) {
+            currentUnits[targetId].order = 'routed';
+          }
+        }
+      } else if (e.event_type === 'logistics_delta' && currentUnits[uid]) {
+        if (p.field_name && p.new_value !== undefined) {
+          currentUnits[uid][p.field_name] = p.new_value;
+        }
+      }
+    });
+    unitStatesByStep.push(JSON.parse(JSON.stringify(currentUnits)));
+  }
+}
+
+function renderMap() {
+  const grid = scenario.grid;
+  if (!grid || !grid.rows) return;
+
+  const rows = grid.rows;
+  const h = rows.length;
+  const w = rows[0].length;
+  const cellW = canvas.width / w;
+  const cellH = canvas.height / h;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (let r = 0; r < h; r++) {
+    for (let c = 0; c < w; c++) {
+      const t = rows[r][c];
+      ctx.fillStyle = TERRAIN_COLORS[t] || '#222';
+      ctx.fillRect(c * cellW, r * cellH, cellW, cellH);
+      ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+      ctx.strokeRect(c * cellW, r * cellH, cellW, cellH);
+    }
+  }
+
+  const units = unitStatesByStep[currentStep] || {};
+  Object.values(units).forEach(u => {
+    const cx = (u.pos_x + 0.5) * cellW;
+    const cy = (u.pos_y + 0.5) * cellH;
+    const isGoryeo = u.side === 'goryeo';
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, cellW * 2.0, 0, Math.PI * 2);
+    ctx.strokeStyle = isGoryeo ? 'rgba(56, 189, 248, 0.25)' : 'rgba(248, 113, 113, 0.25)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const radius = Math.min(cellW, cellH) * 0.9;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = isGoryeo ? '#0284c7' : '#dc2626';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = isGoryeo ? '#bae6fd' : '#fecaca';
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const label = isGoryeo ? (u.unit_id.includes('CAV') ? '高(騎)' : '高(本)') : '契(本)';
+    ctx.fillText(label, cx, cy - 3);
+
+    ctx.font = '9px monospace';
+    const kCount = (u.current_personnel / 1000).toFixed(1) + 'k';
+    ctx.fillText(kCount, cx, cy + 9);
+  });
+}
+
+function renderSidebar() {
+  const units = unitStatesByStep[currentStep] || {};
+  unitsList.innerHTML = '';
+  
+  Object.values(units).forEach(u => {
+    const isGoryeo = u.side === 'goryeo';
+    const lossPct = u.initial_personnel > 0 ? ((u.losses / u.initial_personnel) * 100).toFixed(1) : 0;
+    const moralePct = Math.round((u.morale || 1.0) * 100);
+
+    const card = document.createElement('div');
+    card.className = `unit-card ${isGoryeo ? 'goryeo' : 'khitan'}`;
+    card.innerHTML = `
+      <div class="unit-header">
+        <span class="unit-name">${u.unit_id.replace('UNIT-', '')}</span>
+        <span class="unit-order ${u.order}">${u.order.toUpperCase()}</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric-item"><span>병력:</span><span class="metric-val">${u.current_personnel.toLocaleString()}</span></div>
+        <div class="metric-item"><span>손실율:</span><span class="metric-val" style="color:${lossPct > 50 ? '#ef4444' : 'inherit'}">${lossPct}%</span></div>
+        <div class="metric-item"><span>위치:</span><span class="metric-val">(${u.pos_x.toFixed(1)}, ${u.pos_y.toFixed(1)})</span></div>
+        <div class="metric-item"><span>사기:</span><span class="metric-val">${moralePct}%</span></div>
+      </div>
+      <div class="bar-container">
+        <div class="bar-fill ${isGoryeo ? 'blue' : 'red'}" style="width:${Math.max(5, 100 - lossPct)}%"></div>
+      </div>
+    `;
+    unitsList.appendChild(card);
+  });
+
+  const eventsUpToStep = (run.events || []).filter(e => e.step <= currentStep);
+  document.getElementById('eventCount').innerText = eventsUpToStep.length;
+  eventFeed.innerHTML = '';
+  eventsUpToStep.slice().reverse().forEach(e => {
+    let badgeClass = '';
+    if (e.event_type === 'combat_engagement') badgeClass = 'combat';
+    else if (e.event_type === 'rule_triggered') badgeClass = 'rule';
+    else if (e.event_type === 'movement') badgeClass = 'move';
+
+    const div = document.createElement('div');
+    div.className = `event-entry ${badgeClass}`;
+    div.innerHTML = `<span class="event-step">[Step ${e.step}]</span> <strong>${e.event_type}</strong>: ${e.description || JSON.stringify(e.payload)}`;
+    eventFeed.appendChild(div);
+  });
+}
+
+function updateStep(newStep) {
+  const maxSteps = scenario.max_steps || run.completed_steps || 8;
+  currentStep = Math.max(0, Math.min(newStep, maxSteps));
+  slider.value = currentStep;
+  stepDisplay.innerText = `Step ${currentStep} / ${maxSteps}`;
+  renderMap();
+  renderSidebar();
+}
+
+slider.addEventListener('input', (e) => updateStep(parseInt(e.target.value)));
+document.getElementById('btnPrev').addEventListener('click', () => updateStep(currentStep - 1));
+document.getElementById('btnNext').addEventListener('click', () => updateStep(currentStep + 1));
+document.getElementById('btnReset').addEventListener('click', () => {
+  stopPlay();
+  updateStep(0);
+});
+
+btnPlay.addEventListener('click', () => {
+  if (isPlaying) stopPlay();
+  else startPlay();
+});
+
+function startPlay() {
+  isPlaying = true;
+  btnPlay.innerText = '⏸ Pause';
+  btnPlay.classList.add('primary');
+  const speed = parseInt(document.getElementById('speedSelect').value);
+  playInterval = setInterval(() => {
+    const maxSteps = scenario.max_steps || run.completed_steps || 8;
+    if (currentStep >= maxSteps) {
+      stopPlay();
+    } else {
+      updateStep(currentStep + 1);
+    }
+  }, speed);
+}
+
+function stopPlay() {
+  isPlaying = false;
+  btnPlay.innerText = '▶ Play';
+  if (playInterval) clearInterval(playInterval);
+}
+
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    try {
+      const loaded = JSON.parse(evt.target.result);
+      if (loaded.scenario_id && loaded.events) {
+        run = loaded;
+      } else if (loaded.units && loaded.grid) {
+        scenario = loaded;
+      }
+      parseUnitStates();
+      updateStep(0);
+    } catch (err) {
+      alert('JSON 파싱 오류: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+
+parseUnitStates();
+updateStep(0);
+</script>
+
+</body>
+</html>
