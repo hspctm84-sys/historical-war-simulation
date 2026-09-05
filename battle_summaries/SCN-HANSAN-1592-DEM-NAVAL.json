@@ -1,0 +1,162 @@
+{
+  "battle_id": "SCN-HANSAN-1592-DEM-NAVAL",
+  "charter_ref": "NOVEL_WAR_ISOLATION_CHARTER.md §5 (one-directional P1 reference)",
+  "evidence_policy": {
+    "assumption_ids": "SIMULATION_ASSUMPTION — modeling choices, MUST NOT be presented as history",
+    "personnel_range": "source-claimed bounds; personnel_final is a simulation outcome, not a record",
+    "provenance_ids": "HISTORICAL_SOURCE_CLAIM locators — citable"
+  },
+  "key_events": [
+    {
+      "attacker_losses": 422,
+      "defender_losses": 920,
+      "kind": "combat",
+      "location": "(16.0, 26.0) [sea]",
+      "step": 1,
+      "winner_side": "joseon"
+    },
+    {
+      "description": "Rule 'Crane Wing envelopment (feigned retreat reverses, wings close)' triggered on UNIT-JOSEON-COMBINED-NAVY: set_order -> attack:UNIT-JAPAN-WAKIZAKA-FLEET",
+      "kind": "tactical_rule",
+      "step": 2
+    },
+    {
+      "description": "Rule 'Crane Wing envelopment (feigned retreat reverses, wings close)' triggered on UNIT-JAPAN-WAKIZAKA-FLEET: modify_morale -> -0.4",
+      "kind": "tactical_rule",
+      "step": 2
+    },
+    {
+      "description": "Rule 'Crane Wing envelopment (feigned retreat reverses, wings close)' triggered on UNIT-JAPAN-WAKIZAKA-FLEET: modify_fatigue -> 0.3",
+      "kind": "tactical_rule",
+      "step": 2
+    },
+    {
+      "description": "Rule 'Japanese fleet rout on morale collapse' triggered on UNIT-JAPAN-WAKIZAKA-FLEET: retreat -> None",
+      "kind": "tactical_rule",
+      "step": 2
+    },
+    {
+      "attacker_losses": 114,
+      "defender_losses": 2601,
+      "kind": "combat",
+      "location": "(16.0, 43.0) [sea]",
+      "step": 3,
+      "winner_side": "joseon"
+    },
+    {
+      "attacker_losses": 24,
+      "defender_losses": 1487,
+      "kind": "combat",
+      "location": "(16.0, 43.0) [sea]",
+      "step": 4,
+      "winner_side": "joseon"
+    },
+    {
+      "attacker_losses": 4,
+      "defender_losses": 595,
+      "kind": "combat",
+      "location": "(16.0, 43.0) [sea]",
+      "step": 5,
+      "winner_side": "joseon"
+    },
+    {
+      "attacker_losses": 0,
+      "defender_losses": 238,
+      "kind": "combat",
+      "location": "(16.0, 43.0) [sea]",
+      "step": 6,
+      "winner_side": "joseon"
+    }
+  ],
+  "name": "Battle of Hansando (1592) - Real-DEM Naval Validation (Crane Wing on actual strait geography)",
+  "outcome": {
+    "decisive": true,
+    "loser": "japan",
+    "winner": "joseon"
+  },
+  "run_hash": "8706312b364f60a16f8afe5f26080dddcfa38c553968e2aeee1a8900a9d07f17",
+  "run_id": "RUN-SCN-HANSAN-1592-DEM-NAVAL-8706312b364f",
+  "schema": "battle_summary.v1",
+  "sides": {
+    "japan": {
+      "loss_rate": 0.9735,
+      "losses": 5841,
+      "personnel_final": 159,
+      "personnel_initial": 6000,
+      "routed": true,
+      "units": [
+        {
+          "assumption_ids": [
+            "ASSUMP-HANSAN-DEM-POS-02"
+          ],
+          "final_morale": 0.0,
+          "final_order": "retreat",
+          "location": "Northwest approach (lured out of bay)",
+          "loss_rate": 0.9735,
+          "losses": 5841,
+          "mobility_class": "warship",
+          "personnel_final": 159,
+          "personnel_initial": 6000,
+          "personnel_range": [
+            4000,
+            8000
+          ],
+          "provenance_ids": [
+            "SRC-WAKIZAKA-KI-01",
+            "SRC-SILLOK-159207"
+          ],
+          "routed": true,
+          "unit_id": "UNIT-JAPAN-WAKIZAKA-FLEET"
+        }
+      ]
+    },
+    "joseon": {
+      "loss_rate": 0.1253,
+      "losses": 564,
+      "personnel_final": 3936,
+      "personnel_initial": 4500,
+      "routed": false,
+      "units": [
+        {
+          "assumption_ids": [
+            "ASSUMP-HANSAN-DEM-POS-01"
+          ],
+          "final_morale": 0.915,
+          "final_order": "attack",
+          "location": "Hansando north strait (ambush position)",
+          "loss_rate": 0.1253,
+          "losses": 564,
+          "mobility_class": "warship",
+          "personnel_final": 3936,
+          "personnel_initial": 4500,
+          "personnel_range": [
+            3000,
+            6000
+          ],
+          "provenance_ids": [
+            "SRC-NANJUNG-ILGI-15920708",
+            "SRC-IMJIN-JANGCHO-HANSAN"
+          ],
+          "routed": false,
+          "unit_id": "UNIT-JOSEON-COMBINED-NAVY"
+        }
+      ]
+    }
+  },
+  "steps": 6,
+  "terrain": {
+    "cell_km": 0.5,
+    "geo": {
+      "cell_km": 0.5,
+      "crs": "EPSG:4326",
+      "lat_max": 34.95,
+      "lat_min": 34.75,
+      "lon_max": 128.6,
+      "lon_min": 128.3,
+      "note": "cell (x,y) -> lon = lon_min + (x+0.5)*cell_km/(111.32*cos(lat)), lat = lat_max - (y+0.5)*cell_km/110.57",
+      "row0_is_north": true
+    },
+    "georeferenced": true,
+    "source_note": "T13 real-DEM naval scenario. Grid from Copernicus DEM GLO-30 N34_E128, 55x44 cells at 0.5 km over lon 128.30-128.60 E / lat 34.75-34.95 N; elevation <= 0.5 m classified SEA (DERIVED_GEOREFERENCE). Hansando island, Geoje island and the Jinhae mainland emerge from real topography. Joseon fleet holds north of Hansando (ambush, ASSUMP-HANSAN-DEM-POS-01); Wakizaka fleet attacks from the northwest approach (ASSUMP-HANSAN-DEM-POS-02). Crane-wing envelopment modeled as step-2 order reversal + morale shock (ASSUMP-HANSAN-CRANEWING-01); routed fleet flees south (retreat_edge=south). Warship sea cost 1.0"
+  }
+}

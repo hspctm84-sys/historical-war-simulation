@@ -334,6 +334,28 @@ def cmd_batch(args: argparse.Namespace) -> int:
     return 0 if report["batch_summary"].get("failed", 0) == 0 else 1
 
 
+def cmd_summary(args: argparse.Namespace) -> int:
+    """T14: run a scenario and emit the charter §5 battle_summary.json."""
+    from war_sim.summary import build_battle_summary
+
+    path = Path(args.scenario)
+    raw = _load_json(path)
+    scenario = _load_scenario(path)
+    run = run_scenario(scenario)
+    summary = build_battle_summary(scenario, run, source_note=str(raw.get("notes", "")))
+
+    out = Path(args.output) if args.output else Path("battle_summaries") / f"{scenario.scenario_id}.json"
+    _save_json(summary, out)
+    outcome = summary["outcome"]
+    print(f"BATTLE SUMMARY: {scenario.scenario_id}")
+    print(f"  winner: {outcome['winner']} | loser: {outcome['loser']} | decisive: {outcome['decisive']}")
+    for name, side in summary["sides"].items():
+        print(f"  {name}: {side['personnel_initial']} -> {side['personnel_final']} "
+              f"(loss {side['losses']}, {side['loss_rate']:.1%}, routed={side['routed']})")
+    print(f"  saved to: {out}")
+    return 0
+
+
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="war-sim",
@@ -382,6 +404,16 @@ def main(argv: List[str] | None = None) -> int:
     p_batch.add_argument("--no-gis", action="store_true", help="Skip GIS export verification")
     p_batch.add_argument("--json", action="store_true", help="Output raw JSON report")
     p_batch.set_defaults(func=cmd_batch)
+
+    # summary (T14, charter §5 battle_summary.json emission)
+    p_sum = sub.add_parser(
+        "summary",
+        help="Run a scenario and emit the charter §5 battle_summary.json (Novel-OS P1 reference)",
+    )
+    p_sum.add_argument("scenario", help="Path to scenario JSON")
+    p_sum.add_argument("-o", "--output", type=str, default=None,
+                       help="Output path (default: battle_summaries/<scenario_id>.json)")
+    p_sum.set_defaults(func=cmd_summary)
 
     args = parser.parse_args(argv)
     return args.func(args)
