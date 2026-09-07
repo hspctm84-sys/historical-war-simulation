@@ -69,7 +69,8 @@
     "locator": "Seonjo Sillok, Seonjo 25 (1592) 7th month entries",
     "url": "https://sillok.history.go.kr (SillokTypeSCode=J, search: 閑山島)",
     "excerpt": "Descriptive locator: court record of victory reports following Hansando; verbatim text available via SillokAdapter on-demand fetch.",
-    "certainty": "VERIFIED"
+    "certainty": "UNKNOWN",
+    "verification_note": "Audit 2026-09-06: descriptive metadata only; exact passage and stable record URL have not been verified."
   },
   {
     "source_id": "SRC-NANJUNG-ILGI-01",

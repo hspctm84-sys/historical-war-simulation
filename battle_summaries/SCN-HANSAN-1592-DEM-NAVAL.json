@@ -3,8 +3,9 @@
   "charter_ref": "NOVEL_WAR_ISOLATION_CHARTER.md §5 (one-directional P1 reference)",
   "evidence_policy": {
     "assumption_ids": "SIMULATION_ASSUMPTION — modeling choices, MUST NOT be presented as history",
+    "historical_validation": "NOT_PERFORMED — simulation output is not evidence that events occurred this way",
     "personnel_range": "source-claimed bounds; personnel_final is a simulation outcome, not a record",
-    "provenance_ids": "HISTORICAL_SOURCE_CLAIM locators — citable"
+    "provenance_ids": "Candidate source locators; ID resolution alone does not verify text, attribution, dates, or figures"
   },
   "key_events": [
     {
@@ -74,6 +75,7 @@
     "loser": "japan",
     "winner": "joseon"
   },
+  "outcome_method": "retreat-order heuristic; objectives, orderly withdrawal and historical victory are not validated",
   "run_hash": "8706312b364f60a16f8afe5f26080dddcfa38c553968e2aeee1a8900a9d07f17",
   "run_id": "RUN-SCN-HANSAN-1592-DEM-NAVAL-8706312b364f",
   "schema": "battle_summary.v1",

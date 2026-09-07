@@ -7,6 +7,8 @@ and simulation results while strictly preserving CRS and provenance metadata.
 from __future__ import annotations
 
 from pathlib import Path
+import json
+import math
 from typing import Dict, List, Optional, Tuple, Union
 
 import geopandas as gpd
@@ -15,6 +17,29 @@ from shapely.geometry import LineString, Point
 from war_sim.domain import UnitState
 from war_sim.engine import SimulationRunResult, SimulationScenario
 from war_sim.routing import RouteResult
+
+
+def _unit_geometry(unit: UnitState, scenario: Optional[SimulationScenario]) -> Point:
+    """Convert north-up grid cells to WGS84 using the viewer's cell-center contract."""
+    grid = scenario.grid if scenario else None
+    geo = grid.get("geo") if grid else None
+    if not geo:
+        return Point(unit.position_x, unit.position_y)
+    if geo.get("crs") != "EPSG:4326":
+        raise ValueError("grid.geo must declare EPSG:4326")
+    cell_km = float(geo["cell_km"])
+    mid_lat = (geo["lat_min"] + geo["lat_max"]) / 2
+    lon = geo["lon_min"] + (unit.position_x + 0.5) * cell_km / (111.32 * math.cos(math.radians(mid_lat)))
+    lat = geo["lat_max"] - (unit.position_y + 0.5) * cell_km / 110.57
+    return Point(lon, lat)
+
+
+def _units_frame(records, scenario, target_crs):
+    grid = scenario.grid if scenario else None
+    if grid and grid.get("geo"):
+        return gpd.GeoDataFrame(records, crs="EPSG:4326").to_crs(target_crs)
+    # Synthetic grid cells are not longitude/latitude; preserve an undefined CRS.
+    return gpd.GeoDataFrame(records, crs=None if grid else target_crs)
 
 
 def export_scenario_units_geopackage(
@@ -32,7 +57,7 @@ def export_scenario_units_geopackage(
     for u in scenario.units:
         # If position_x/y is valid float, construct geometry
         if u.position_x is not None and u.position_y is not None:
-            geom = Point(u.position_x, u.position_y)
+            geom = _unit_geometry(u, scenario)
         else:
             geom = None
 
@@ -45,10 +70,12 @@ def export_scenario_units_geopackage(
             "supply_level": u.supply_level,
             "readiness": u.readiness,
             "current_order": u.current_order,
+            "provenance_ids": json.dumps(u.provenance_ids),
+            "assumption_ids": json.dumps(u.assumption_ids),
             "geometry": geom,
         })
 
-    gdf = gpd.GeoDataFrame(records, crs=crs)
+    gdf = _units_frame(records, scenario, crs)
     gdf.to_file(out_path, layer="initial_units", driver="GPKG")
     return out_path
 
@@ -100,14 +127,18 @@ def export_run_results_geopackage(
     run_result: SimulationRunResult,
     output_gpkg: Union[str, Path],
     crs: str = "EPSG:4326",
+    scenario: Optional[SimulationScenario] = None,
 ) -> Path:
-    """Export final unit states from a completed simulation run into a GeoPackage layer."""
+    """Export final units. Pass the source scenario for grid-coordinate conversion.
+
+    Without a scenario the legacy API assumes positions are already in `crs`.
+    """
     out_path = Path(output_gpkg)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     records = []
     for u in run_result.final_units:
-        geom = Point(u.position_x, u.position_y) if u.position_x is not None and u.position_y is not None else None
+        geom = _unit_geometry(u, scenario)
         records.append({
             "unit_id": u.unit_id,
             "side": u.side,
@@ -116,9 +147,11 @@ def export_run_results_geopackage(
             "final_morale": u.morale,
             "final_readiness": u.readiness,
             "final_order": u.current_order,
+            "provenance_ids": json.dumps(u.provenance_ids),
+            "assumption_ids": json.dumps(u.assumption_ids),
             "geometry": geom,
         })
 
-    gdf = gpd.GeoDataFrame(records, crs=crs)
+    gdf = _units_frame(records, scenario, crs)
     gdf.to_file(out_path, layer="final_units", driver="GPKG")
     return out_path

@@ -110,6 +110,8 @@ def apply_rule_actions(
                     unit.order_target = tgt or None
                 elif act.extra_payload.get("target"):
                     unit.order_target = str(act.extra_payload["target"])
+                elif unit.current_order in ("retreat", "hold"):
+                    unit.order_target = None
             elif act.action_type == "set_supply":
                 unit.supply_level = max(0.0, min(1.0, float(act.value)))
             elif act.action_type == "modify_morale":

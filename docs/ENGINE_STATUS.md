@@ -1,4 +1,24 @@
 # War Simulation Engine — Status & Reproduction Guide
+
+## 2026-09-06 audit correction
+
+The milestone list below is historical implementation evidence, not proof of
+source verification or historical validity. The audit found and repaired replay
+integrity, batch artifact identity, GIS coordinate export, viewer data binding,
+zero-value display and validation-gate failures. A separate audit report and
+improvement proposal are tracked under Project J Harness run `20260906-war-sim-audit`.
+
+Unresolved model limits: straight-line motion can cross impassable terrain;
+campaign/battle time scales are conflated; combat automatic rout threshold is
+unreachable under its loss cap; RNG seed currently does not vary outcomes;
+retreat-based outcome classification is a heuristic. Candidate source fixtures
+are not verified historical passages. No historical accuracy percentage, live
+source-API readiness, full strategy-game functionality or video pipeline is claimed.
+
+The new terrain installation extra declares rasterio and Pillow. Dependencies
+remain unpinned; fresh-machine reproducibility beyond this audited environment
+requires a future lock/install verification. See README for current commands.
+
 - **Date**: 2026-09-05 (T14 closeout)
 - **Owner lanes**: dsh (engine/scenarios/tests/pipeline) · Antigravity (viewer/visual QA/terrain sourcing) — coordination on monorepo issue **#31**
 - **Origin**: https://github.com/hspctm84-sys/historical-war-simulation (private, master)

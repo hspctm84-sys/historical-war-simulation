@@ -154,7 +154,7 @@ class TestMovementTerrain:
         scenario = SimulationScenario(
             scenario_id="SCN-NOMOVE-01",
             name="No grid no movement",
-            units=[u],
+            units=[u, _unit("X-01", "Khitan", 9.0, 3.0)],
             max_steps=2,
             seed=5,
         )

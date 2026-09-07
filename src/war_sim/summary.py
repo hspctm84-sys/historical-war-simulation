@@ -69,8 +69,7 @@ def build_battle_summary(scenario: SimulationScenario,
         winner, loser = survivors[0], routed_sides[0]
         outcome = {"winner": winner, "loser": loser, "decisive": True}
     elif not routed_sides:
-        winner = max(sides, key=lambda k: sides[k]["personnel_final"])
-        outcome = {"winner": winner, "loser": None, "decisive": False}
+        outcome = {"winner": None, "loser": None, "decisive": False}
     else:
         outcome = {"winner": None, "loser": None, "decisive": False}
 
@@ -99,6 +98,7 @@ def build_battle_summary(scenario: SimulationScenario,
         "run_hash": run.run_hash,
         "steps": run.completed_steps,
         "outcome": outcome,
+        "outcome_method": "retreat-order heuristic; objectives, orderly withdrawal and historical victory are not validated",
         "sides": sides,
         "key_events": key_events,
         "terrain": {
@@ -108,7 +108,8 @@ def build_battle_summary(scenario: SimulationScenario,
             "source_note": source_note[:600],
         },
         "evidence_policy": {
-            "provenance_ids": "HISTORICAL_SOURCE_CLAIM locators — citable",
+            "provenance_ids": "Candidate source locators; ID resolution alone does not verify text, attribution, dates, or figures",
+            "historical_validation": "NOT_PERFORMED — simulation output is not evidence that events occurred this way",
             "assumption_ids": "SIMULATION_ASSUMPTION — modeling choices, MUST NOT be presented as history",
             "personnel_range": "source-claimed bounds; personnel_final is a simulation outcome, not a record",
         },

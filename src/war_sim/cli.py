@@ -38,6 +38,7 @@ def _scenario_fingerprint(scenario: SimulationScenario) -> str:
             [r.model_dump() for r in scenario.if_rules],
             scenario.max_steps,
             scenario.seed,
+            scenario.grid,
         ],
         sort_keys=True,
     )
@@ -70,6 +71,18 @@ def _save_json(obj: Any, path: Path) -> None:
 
 def _load_json(path: Path) -> Dict:
     return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def _save_run_payload(payload: Dict, path: Path) -> None:
+    """Never overwrite distinct inputs/states that share a legacy event-only ID."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    content = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False)
+    try:
+        with path.open("x", encoding="utf-8") as output:
+            output.write(content)
+    except FileExistsError:
+        if _load_json(path) != payload:
+            raise ValueError(f"Run identity collision at {path}; preserve the existing run and use a new scenario_id or output directory")
 
 
 def _provenance_summary(run: SimulationRunResult) -> Dict[str, Any]:
@@ -185,11 +198,11 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     result = run_scenario(scenario)
 
-    run_dir = Path("runs")
+    run_dir = Path(getattr(args, "runs_dir", None) or "runs")
     run_file = run_dir / f"{result.run_id}.json"
     run_payload = result.model_dump()
     run_payload["scenario"] = scenario.model_dump()
-    _save_json(run_payload, run_file)
+    _save_run_payload(run_payload, run_file)
 
     print(f"RUN COMPLETE: {result.run_id}")
     print(f"  scenario: {result.scenario_id}")
@@ -215,12 +228,19 @@ def cmd_replay(args: argparse.Namespace) -> int:
     original_result = SimulationRunResult(**raw)
 
     replay_result = run_scenario(scenario)
-    if replay_result.run_hash == original_result.run_hash:
+    stored = original_result.model_dump()
+    replayed = replay_result.model_dump()
+    # Older runs predate snapshots; verify every field that was actually saved.
+    if "unit_snapshots" not in raw:
+        stored.pop("unit_snapshots")
+        replayed.pop("unit_snapshots")
+    if replayed == stored:
         print(f"REPLAY OK: {original_result.run_id}")
         print(f"  hash match: {replay_result.run_hash}")
         return 0
     else:
-        print(f"REPLAY FAIL: hash mismatch for {original_result.run_id}", file=sys.stderr)
+        differing = [key for key in replayed if replayed[key] != stored[key]]
+        print(f"REPLAY FAIL: result mismatch for {original_result.run_id}: {', '.join(differing)}", file=sys.stderr)
         print(f"  original: {original_result.run_hash}", file=sys.stderr)
         print(f"  replay:   {replay_result.run_hash}", file=sys.stderr)
         return 1
@@ -331,7 +351,16 @@ def cmd_batch(args: argparse.Namespace) -> int:
     else:
         print_batch_summary(report)
 
-    return 0 if report["batch_summary"].get("failed", 0) == 0 else 1
+    summary = report["batch_summary"]
+    total = summary.get("total_scenarios", 0)
+    ok = total > 0 and summary.get("successful") == total and summary.get("failed") == 0
+    if not args.no_determinism:
+        det = report.get("determinism", {})
+        ok = ok and det.get("all_deterministic") is True and det.get("checked") == total
+    if not args.no_gis:
+        gis = report.get("gis_export", {})
+        ok = ok and gis.get("all_ok") is True and gis.get("checked") == total
+    return 0 if ok else 1
 
 
 def cmd_summary(args: argparse.Namespace) -> int:
@@ -374,6 +403,7 @@ def main(argv: List[str] | None = None) -> int:
     # run
     p_run = sub.add_parser("run", help="Run a scenario and save the result")
     p_run.add_argument("scenario", help="Path to scenario JSON")
+    p_run.add_argument("--runs-dir", default=None, help="Output directory; use a fresh directory when preserving a legacy run")
     p_run.add_argument("--if", dest="if_rules", action="append", help="Dynamic If rule (e.g. 'step=3:UNIT_ID.order=retreat')")
     p_run.set_defaults(func=cmd_run)
 
@@ -416,7 +446,11 @@ def main(argv: List[str] | None = None) -> int:
     p_sum.set_defaults(func=cmd_summary)
 
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except (ValueError, OSError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

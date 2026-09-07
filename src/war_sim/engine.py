@@ -6,7 +6,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from war_sim.domain import UnitState, MobilityClass
 from war_sim.terrain import TerrainType, get_terrain_cost
@@ -23,15 +23,27 @@ class SimulationEvent(BaseModel):
 
 
 class SimulationScenario(BaseModel):
-    scenario_id: str
+    scenario_id: str = Field(min_length=1, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
     name: str
     units: List[UnitState]
-    max_steps: int = 10
-    seed: int = 42
+    max_steps: int = Field(default=10, ge=1)
+    seed: int = Field(default=42, ge=0)
     if_rules: List[SimulationRule] = Field(default_factory=list)
     # Grid map (optional): rows of terrain cells. If present, the engine applies
     # terrain cost to movement and defender bonus to combat.
     grid: Optional[Dict[str, Any]] = None
+
+    @model_validator(mode="after")
+    def validate_units(self) -> SimulationScenario:
+        ids = [u.unit_id for u in self.units]
+        if not ids or any(not uid for uid in ids) or len(ids) != len(set(ids)):
+            raise ValueError("scenario needs non-empty, unique unit IDs")
+        for unit in self.units:
+            if unit.personnel_min > unit.personnel_max:
+                raise ValueError(f"{unit.unit_id}: personnel_min exceeds personnel_max")
+            if unit.order_target is not None and unit.order_target not in ids:
+                raise ValueError(f"{unit.unit_id}: unknown order_target {unit.order_target}")
+        return self
 
 
 # Movement parameters (km per step; one step = one day)
@@ -90,12 +102,12 @@ def _defender_terrain_multiplier(terrain: TerrainType, mobility: MobilityClass) 
     return round(min(2.0, 0.75 + 0.5 * max(1.0, cost)), 2)
 
 
-def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]], events: List[SimulationEvent]) -> None:
+def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]], events: List[SimulationEvent], units: Dict[str, UnitState]) -> None:
     """Move a unit one step toward its order_target according to order + terrain.
 
     Mutates unit position in place and emits a movement event.
     """
-    if unit.current_order not in ("attack", "march", "retreat"):
+    if unit.personnel_scenario <= 0 or unit.current_order not in ("attack", "march", "retreat"):
         return
     if not grid:
         return
@@ -108,8 +120,8 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
     # Resolve target coordinate
     target_coord: Optional[Tuple[float, float]] = None
     target_label = ""
-    if target_id and target_id in _UNITS_REGISTRY:
-        t = _UNITS_REGISTRY[target_id]
+    if target_id and target_id in units:
+        t = units[target_id]
         target_coord = (t.position_x, t.position_y)
         target_label = target_id
     elif unit.current_order == "retreat":
@@ -182,10 +194,6 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
     )
 
 
-# Module-level registry so _move_unit can resolve order targets
-_UNITS_REGISTRY: Dict[str, UnitState] = {}
-
-
 class UnitSnapshot(BaseModel):
     """End-of-step state of all units (T12).
 
@@ -215,10 +223,6 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
     rules = [r.model_copy() for r in scenario.if_rules]
     events: List[SimulationEvent] = []
     snapshots: List[UnitSnapshot] = []
-
-    # Registry for movement target resolution (updated each step)
-    global _UNITS_REGISTRY
-    _UNITS_REGISTRY = units
 
     for step in range(1, scenario.max_steps + 1):
         # 0. Evaluate dynamic conditional If rules
@@ -259,7 +263,7 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
         # 2. Movement toward order targets (grid-based, terrain-costed)
         if scenario.grid:
             for uid, unit in list(units.items()):
-                _move_unit(unit, step, scenario.grid, events)
+                _move_unit(unit, step, scenario.grid, events, units)
 
         # 3. Check for contact / combat. With a grid, opposing units engage when
         #    they close within engagement_radius_km (maneuver contact); this
@@ -295,12 +299,12 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
         attacked: set = set()   # units that already acted as attacker this step
         pair_done: set = set()  # frozenset({atk_id, defe_id}) resolved this step
         for atk in unit_list:
-            if atk.unit_id in attacked:
+            if atk.personnel_scenario <= 0 or atk.unit_id in attacked:
                 continue
             best = None
             best_d = None
             for defe in unit_list:
-                if defe.unit_id == atk.unit_id or defe.side == atk.side:
+                if defe.personnel_scenario <= 0 or defe.unit_id == atk.unit_id or defe.side == atk.side:
                     continue
                 if frozenset((atk.unit_id, defe.unit_id)) in pair_done:
                     continue
@@ -318,7 +322,8 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
             pair_done.add(frozenset((atk.unit_id, defe.unit_id)))
             terrain = _terrain_at(scenario.grid, atk.position_x, atk.position_y)
             atk_mult = 1.0  # Attacker moves onto terrain at face value
-            def_mult = _defender_terrain_multiplier(terrain, defe.mobility_class)
+            defender_terrain = _terrain_at(scenario.grid, defe.position_x, defe.position_y)
+            def_mult = _defender_terrain_multiplier(defender_terrain, defe.mobility_class)
             c_res = resolve_combat(
                 atk, defe, step_index=step,
                 location=f"({atk.position_x}, {atk.position_y}) [{terrain.value}]",

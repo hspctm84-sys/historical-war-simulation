@@ -21,12 +21,12 @@ from typing import Any, Dict, List, Optional
 
 from war_sim.domain import MobilityClass, UnitState
 from war_sim.engine import SimulationScenario, run_scenario
-from war_sim.cli import _run_id_for, _scenario_fingerprint
+from war_sim.cli import _save_run_payload, _scenario_fingerprint
 from war_sim.rules import SimulationRule, parse_cli_if_rule
 from war_sim.terrain import TerrainType
 
 SCENARIOS_DIR = Path(__file__).resolve().parent.parent.parent / "scenarios"
-RUNS_DIR = Path(__file__).resolve().parent.parent.parent / "runs"
+RUNS_DIR = Path(__file__).resolve().parent.parent.parent / "runs" / "verified"
 
 
 def _discover_scenarios(scenarios_dir: Path = SCENARIOS_DIR) -> List[Path]:
@@ -143,7 +143,7 @@ def measure_batch(
                 # Compare final unit states
                 u1 = {u.unit_id: (u.personnel_scenario, u.morale, u.supply_level) for u in result1.final_units}
                 u2 = {u.unit_id: (u.personnel_scenario, u.morale, u.supply_level) for u in result2.final_units}
-                deterministic = (fp1 == fp2) and (u1 == u2)
+                deterministic = result1.model_dump() == result2.model_dump()
                 determinism_results.append({
                     "scenario_id": data["scenario_id"],
                     "deterministic": deterministic,
@@ -157,7 +157,7 @@ def measure_batch(
                 try:
                     from war_sim.gis import export_run_results_geopackage
                     gpkg_path = runs_dir / f"BATCH_GIS_{data['scenario_id']}.gpkg"
-                    export_run_results_geopackage(result1, gpkg_path)
+                    export_run_results_geopackage(result1, gpkg_path, scenario=scenario)
                     gis_ok = gpkg_path.exists() and gpkg_path.stat().st_size > 0
                 except ImportError:
                     gis_ok = None  # geopandas not installed
@@ -167,12 +167,11 @@ def measure_batch(
 
             # Write run JSON
             runs_dir.mkdir(parents=True, exist_ok=True)
-            run_id = _run_id_for(scenario)
+            run_id = result1.run_id
             run_path = runs_dir / f"{run_id}.json"
-            run_path.write_text(
-                result1.model_dump_json(indent=2),
-                encoding="utf-8",
-            )
+            run_payload = result1.model_dump()
+            run_payload["scenario"] = scenario.model_dump()
+            _save_run_payload(run_payload, run_path)
 
             # Rule fire count from events
             rule_fire_count = sum(1 for e in result1.events if e.event_type == "rule_triggered")
@@ -258,6 +257,9 @@ def measure_batch(
 def print_batch_summary(report: Dict[str, Any]) -> None:
     """Pretty-print batch report summary to stdout."""
     bs = report["batch_summary"]
+    if "error" in bs:
+        print(f"BATCH FAILED: {bs['error']}")
+        return
     print("=" * 60)
     print("  WAR SIM - BATCH CAPACITY REPORT")
     print("=" * 60)

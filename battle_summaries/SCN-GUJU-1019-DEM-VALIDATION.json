@@ -3,8 +3,9 @@
   "charter_ref": "NOVEL_WAR_ISOLATION_CHARTER.md §5 (one-directional P1 reference)",
   "evidence_policy": {
     "assumption_ids": "SIMULATION_ASSUMPTION — modeling choices, MUST NOT be presented as history",
+    "historical_validation": "NOT_PERFORMED — simulation output is not evidence that events occurred this way",
     "personnel_range": "source-claimed bounds; personnel_final is a simulation outcome, not a record",
-    "provenance_ids": "HISTORICAL_SOURCE_CLAIM locators — citable"
+    "provenance_ids": "Candidate source locators; ID resolution alone does not verify text, attribution, dates, or figures"
   },
   "key_events": [
     {
@@ -53,6 +54,7 @@
     "loser": "khitan",
     "winner": "goryeo"
   },
+  "outcome_method": "retreat-order heuristic; objectives, orderly withdrawal and historical victory are not validated",
   "run_hash": "ce73083272d8fa76495edf3cc7e9c5191cd8d2221d45531a13b1bdec2893df2a",
   "run_id": "RUN-SCN-GUJU-1019-DEM-VALIDATION-ce73083272d8",
   "schema": "battle_summary.v1",
