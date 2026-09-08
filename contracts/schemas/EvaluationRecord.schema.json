@@ -1,0 +1,68 @@
+{
+  "description": "Reconstruction-vs-observation compatibility (order §3, NOT a truth probability).",
+  "properties": {
+    "evaluation_id": {
+      "title": "Evaluation Id",
+      "type": "string"
+    },
+    "observation_set_version": {
+      "title": "Observation Set Version",
+      "type": "string"
+    },
+    "run_manifest_ref": {
+      "title": "Run Manifest Ref",
+      "type": "string"
+    },
+    "held_out_steps": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Held Out Steps",
+      "type": "array"
+    },
+    "component_residuals": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Component Residuals",
+      "type": "object"
+    },
+    "hard_constraint_violations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Hard Constraint Violations",
+      "type": "array"
+    },
+    "source_coverage": {
+      "default": 0.0,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Source Coverage",
+      "type": "number"
+    },
+    "unsupported_assumptions": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Unsupported Assumptions",
+      "type": "integer"
+    },
+    "in_sample": {
+      "default": true,
+      "title": "In Sample",
+      "type": "boolean"
+    },
+    "interpretation_note": {
+      "default": "Compatibility vector ranks candidate reconstructions. It is NOT a probability that history happened this way (order section 3).",
+      "title": "Interpretation Note",
+      "type": "string"
+    }
+  },
+  "required": [
+    "evaluation_id",
+    "observation_set_version",
+    "run_manifest_ref"
+  ],
+  "title": "EvaluationRecord",
+  "type": "object"
+}

@@ -1,0 +1,60 @@
+{
+  "description": "Reproducible render identity (order §3, §7).",
+  "properties": {
+    "render_id": {
+      "title": "Render Id",
+      "type": "string"
+    },
+    "run_manifest_ref": {
+      "title": "Run Manifest Ref",
+      "type": "string"
+    },
+    "mode": {
+      "pattern": "^(record_replay|reconstruction|if_branch)$",
+      "title": "Mode",
+      "type": "string"
+    },
+    "camera_track": {
+      "additionalProperties": true,
+      "title": "Camera Track",
+      "type": "object"
+    },
+    "annotations": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Annotations",
+      "type": "array"
+    },
+    "frame_step_time": {
+      "title": "Frame Step Time",
+      "type": "string"
+    },
+    "ffmpeg_profile": {
+      "default": "h264_default",
+      "title": "Ffmpeg Profile",
+      "type": "string"
+    },
+    "output_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Output Sha256"
+    }
+  },
+  "required": [
+    "render_id",
+    "run_manifest_ref",
+    "mode",
+    "frame_step_time"
+  ],
+  "title": "RenderManifest",
+  "type": "object"
+}

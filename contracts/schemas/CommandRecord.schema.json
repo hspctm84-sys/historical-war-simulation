@@ -1,0 +1,56 @@
+{
+  "description": "Player/IF command with validation and replay ordering (order §3).",
+  "properties": {
+    "command_id": {
+      "title": "Command Id",
+      "type": "string"
+    },
+    "issuing_side": {
+      "title": "Issuing Side",
+      "type": "string"
+    },
+    "selected_units": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Selected Units",
+      "type": "array"
+    },
+    "declared_time_step": {
+      "minimum": 1,
+      "title": "Declared Time Step",
+      "type": "integer"
+    },
+    "action": {
+      "pattern": "^(move|hold|attack|retreat)$",
+      "title": "Action",
+      "type": "string"
+    },
+    "parameters": {
+      "additionalProperties": true,
+      "title": "Parameters",
+      "type": "object"
+    },
+    "validation_result": {
+      "default": "pending",
+      "pattern": "^(pending|valid|rejected:[a-z_]+)$",
+      "title": "Validation Result",
+      "type": "string"
+    },
+    "replay_order": {
+      "minimum": 0,
+      "title": "Replay Order",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "command_id",
+    "issuing_side",
+    "selected_units",
+    "declared_time_step",
+    "action",
+    "replay_order"
+  ],
+  "title": "CommandRecord",
+  "type": "object"
+}

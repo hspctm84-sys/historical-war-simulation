@@ -1,0 +1,65 @@
+{
+  "description": "Versioned scenario: claims used, separated assumptions, model identity.",
+  "properties": {
+    "scenario_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+      "title": "Scenario Id",
+      "type": "string"
+    },
+    "mode": {
+      "pattern": "^(record_replay|reconstruction|if_branch)$",
+      "title": "Mode",
+      "type": "string"
+    },
+    "claims_used": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Claims Used",
+      "type": "array"
+    },
+    "assumptions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "geography_version": {
+      "title": "Geography Version",
+      "type": "string"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "rules_version": {
+      "title": "Rules Version",
+      "type": "string"
+    },
+    "time_unit": {
+      "default": "day",
+      "title": "Time Unit",
+      "type": "string"
+    },
+    "coordinate_units": {
+      "default": "grid_cells",
+      "title": "Coordinate Units",
+      "type": "string"
+    },
+    "overrides": {
+      "additionalProperties": true,
+      "title": "Overrides",
+      "type": "object"
+    }
+  },
+  "required": [
+    "scenario_id",
+    "mode",
+    "geography_version",
+    "model_version",
+    "rules_version"
+  ],
+  "title": "ScenarioRecord",
+  "type": "object"
+}

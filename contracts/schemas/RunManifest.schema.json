@@ -1,0 +1,163 @@
+{
+  "$defs": {
+    "CommandRecord": {
+      "description": "Player/IF command with validation and replay ordering (order §3).",
+      "properties": {
+        "command_id": {
+          "title": "Command Id",
+          "type": "string"
+        },
+        "issuing_side": {
+          "title": "Issuing Side",
+          "type": "string"
+        },
+        "selected_units": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Selected Units",
+          "type": "array"
+        },
+        "declared_time_step": {
+          "minimum": 1,
+          "title": "Declared Time Step",
+          "type": "integer"
+        },
+        "action": {
+          "pattern": "^(move|hold|attack|retreat)$",
+          "title": "Action",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": true,
+          "title": "Parameters",
+          "type": "object"
+        },
+        "validation_result": {
+          "default": "pending",
+          "pattern": "^(pending|valid|rejected:[a-z_]+)$",
+          "title": "Validation Result",
+          "type": "string"
+        },
+        "replay_order": {
+          "minimum": 0,
+          "title": "Replay Order",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "command_id",
+        "issuing_side",
+        "selected_units",
+        "declared_time_step",
+        "action",
+        "replay_order"
+      ],
+      "title": "CommandRecord",
+      "type": "object"
+    }
+  },
+  "description": "Immutable run identity — full-state digests, never event-only IDs alone.",
+  "properties": {
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "scenario_hash": {
+      "title": "Scenario Hash",
+      "type": "string"
+    },
+    "source_dataset_hash": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Dataset Hash"
+    },
+    "map_version": {
+      "title": "Map Version",
+      "type": "string"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "rules_version": {
+      "title": "Rules Version",
+      "type": "string"
+    },
+    "parent_run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent Run Id"
+    },
+    "fork_at_step": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fork At Step"
+    },
+    "command_log": {
+      "items": {
+        "$ref": "#/$defs/CommandRecord"
+      },
+      "title": "Command Log",
+      "type": "array"
+    },
+    "stochastic_policy": {
+      "default": "deterministic",
+      "title": "Stochastic Policy",
+      "type": "string"
+    },
+    "event_stream_sha256": {
+      "title": "Event Stream Sha256",
+      "type": "string"
+    },
+    "final_state_sha256": {
+      "title": "Final State Sha256",
+      "type": "string"
+    },
+    "snapshots_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Snapshots Sha256"
+    }
+  },
+  "required": [
+    "run_id",
+    "scenario_hash",
+    "map_version",
+    "model_version",
+    "rules_version",
+    "event_stream_sha256",
+    "final_state_sha256"
+  ],
+  "title": "RunManifest",
+  "type": "object"
+}

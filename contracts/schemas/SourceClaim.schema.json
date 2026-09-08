@@ -1,0 +1,222 @@
+{
+  "$defs": {
+    "ClaimStatus": {
+      "description": "Evidence gate per improvement order §2 (source gate).",
+      "enum": [
+        "metadata_only",
+        "text_verified",
+        "reviewed_claim"
+      ],
+      "title": "ClaimStatus",
+      "type": "string"
+    },
+    "GeoLocation": {
+      "description": "Candidate place geometry with uncertainty (order §3).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "lon": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        },
+        "lat": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "uncertainty_radius_km": {
+          "default": 5.0,
+          "minimum": 0,
+          "title": "Uncertainty Radius Km",
+          "type": "number"
+        },
+        "provenance": {
+          "default": "SIMULATION_ASSUMPTION",
+          "title": "Provenance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "lon",
+        "lat"
+      ],
+      "title": "GeoLocation",
+      "type": "object"
+    },
+    "TimeContext": {
+      "description": "Explicit calendar + interval semantics (order §3: event-time interval).",
+      "properties": {
+        "calendar": {
+          "default": "gregorian_proleptic",
+          "title": "Calendar",
+          "type": "string"
+        },
+        "interval_start": {
+          "title": "Interval Start",
+          "type": "string"
+        },
+        "interval_end": {
+          "title": "Interval End",
+          "type": "string"
+        },
+        "source_time_expression": {
+          "default": "",
+          "title": "Source Time Expression",
+          "type": "string"
+        }
+      },
+      "required": [
+        "interval_start",
+        "interval_end"
+      ],
+      "title": "TimeContext",
+      "type": "object"
+    }
+  },
+  "description": "A historical statement with gate status and exact traceability.",
+  "properties": {
+    "claim_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/ClaimStatus",
+      "default": "metadata_only"
+    },
+    "source_title": {
+      "title": "Source Title",
+      "type": "string"
+    },
+    "edition": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Edition"
+    },
+    "institution": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Institution"
+    },
+    "stable_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stable Url"
+    },
+    "locator": {
+      "title": "Locator",
+      "type": "string"
+    },
+    "original_passage": {
+      "default": "",
+      "title": "Original Passage",
+      "type": "string"
+    },
+    "language": {
+      "default": "lzh",
+      "title": "Language",
+      "type": "string"
+    },
+    "translation": {
+      "default": "",
+      "title": "Translation",
+      "type": "string"
+    },
+    "translation_reviewer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Translation Reviewer"
+    },
+    "time": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TimeContext"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "locations": {
+      "items": {
+        "$ref": "#/$defs/GeoLocation"
+      },
+      "title": "Locations",
+      "type": "array"
+    },
+    "quantities": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Quantities",
+      "type": "array"
+    },
+    "contradictions_with": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Contradictions With",
+      "type": "array"
+    },
+    "checksum": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Checksum"
+    },
+    "notes": {
+      "default": "",
+      "title": "Notes",
+      "type": "string"
+    }
+  },
+  "required": [
+    "claim_id",
+    "source_title",
+    "locator"
+  ],
+  "title": "SourceClaim",
+  "type": "object"
+}

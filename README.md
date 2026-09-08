@@ -1,7 +1,9 @@
 # Historical War Simulation Engine
 
 Evidence-aware premodern war simulation engine.
-Order: ENGINE FIRST -> GORYEO VALIDATION -> FIX/REGRESSION -> THREE KINGDOMS VALIDATION.
+Current P0 execution order: [System Improvement Order](docs/SYSTEM_IMPROVEMENT_ORDER.md).
+AI contributors should read that canonical order and claim its shared Workshare task before implementation.
+Its evidence/contract-first stage gates supersede the previous engine-first battle expansion sequence.
 
 ## Current scope
 
