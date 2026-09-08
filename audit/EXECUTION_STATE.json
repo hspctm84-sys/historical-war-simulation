@@ -26,10 +26,11 @@
     "T12": "passed (per-step unit snapshots in run result, deep-copied history, event-only run_hash preserved - DEM run id ce73083272d8 unchanged; 120/120 tests pass)",
     "T13": "passed (SEA terrain + opt-in sea classification, Hansando 1592 real-DEM naval grid 55x44@0.5km, crane-wing ambush scenario: japan 6000->159 all combat on sea, 127/127 tests, batch 10/10 deterministic)",
     "T14": "passed (battle_summary.v1 emission per charter section 5: sides math, provenance/assumption passthrough with non-historical flags, key events, georeferenced terrain block, deterministic serialization; war-sim summary CLI; 135/135 tests)",
-    "S0": "claimed (order WAR-SIM-SYSTEM-P0-20260908-v1, workshare help-1788819853816 by dsh): contracts.py six versioned record families + JSON schema export, docs/S0_CONTRACTS_BASELINE.md (semantics/versioning/migration/source inventory); manifest reconciliation 26/27+benign README link; 179/179 tests"
+    "S0": "claimed (order WAR-SIM-SYSTEM-P0-20260908-v1, workshare help-1788819853816 by dsh): contracts.py six versioned record families + JSON schema export, docs/S0_CONTRACTS_BASELINE.md (semantics/versioning/migration/source inventory); manifest reconciliation 26/27+benign README link; 179/179 tests",
+    "S1": "in_progress (evidence+run store core landed: append-only SourceClaim store with gate-ladder+auditable downgrades, RunManifestStore with identity-collision rejection and tamper-evident digest verification; 189/189 tests; S1 remaining: engine->store wiring + legacy migration run)"
   },
-  "current_task": "S0",
-  "last_completed_task": "T14",
+  "current_task": "S1",
+  "last_completed_task": "S0",
   "status": "ENGINE_RUNNABLE",
   "blocked_reason": null,
   "environment": {
