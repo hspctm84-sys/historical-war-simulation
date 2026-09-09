@@ -12,7 +12,7 @@
       "attacker_losses": 422,
       "defender_losses": 920,
       "kind": "combat",
-      "location": "(16.0, 26.0) [sea]",
+      "location": "(25.0, 40.0) [sea]",
       "step": 1,
       "winner_side": "joseon"
     },
@@ -37,34 +37,42 @@
       "step": 2
     },
     {
-      "attacker_losses": 114,
-      "defender_losses": 2601,
+      "attacker_losses": 71,
+      "defender_losses": 3048,
       "kind": "combat",
-      "location": "(16.0, 43.0) [sea]",
+      "location": "(25.0, 40.0) [sea]",
+      "step": 2,
+      "winner_side": "joseon"
+    },
+    {
+      "attacker_losses": 17,
+      "defender_losses": 1219,
+      "kind": "combat",
+      "location": "(25.0, 43.0) [sea]",
       "step": 3,
       "winner_side": "joseon"
     },
     {
-      "attacker_losses": 24,
-      "defender_losses": 1487,
+      "attacker_losses": 3,
+      "defender_losses": 487,
       "kind": "combat",
-      "location": "(16.0, 43.0) [sea]",
+      "location": "(25.0, 43.0) [sea]",
       "step": 4,
       "winner_side": "joseon"
     },
     {
-      "attacker_losses": 4,
-      "defender_losses": 595,
+      "attacker_losses": 0,
+      "defender_losses": 195,
       "kind": "combat",
-      "location": "(16.0, 43.0) [sea]",
+      "location": "(25.0, 43.0) [sea]",
       "step": 5,
       "winner_side": "joseon"
     },
     {
       "attacker_losses": 0,
-      "defender_losses": 238,
+      "defender_losses": 78,
       "kind": "combat",
-      "location": "(16.0, 43.0) [sea]",
+      "location": "(25.0, 43.0) [sea]",
       "step": 6,
       "winner_side": "joseon"
     }
@@ -76,14 +84,14 @@
     "winner": "joseon"
   },
   "outcome_method": "retreat-order heuristic; objectives, orderly withdrawal and historical victory are not validated",
-  "run_hash": "8706312b364f60a16f8afe5f26080dddcfa38c553968e2aeee1a8900a9d07f17",
-  "run_id": "RUN-SCN-HANSAN-1592-DEM-NAVAL-8706312b364f",
+  "run_hash": "9a9fe160d929d19e68d202e24108d6ee643f4fa1c6f91cb440d71ac2dc8c3462",
+  "run_id": "RUN-SCN-HANSAN-1592-DEM-NAVAL-9a9fe160d929",
   "schema": "battle_summary.v1",
   "sides": {
     "japan": {
-      "loss_rate": 0.9735,
-      "losses": 5841,
-      "personnel_final": 159,
+      "loss_rate": 0.9912,
+      "losses": 5947,
+      "personnel_final": 53,
       "personnel_initial": 6000,
       "routed": true,
       "units": [
@@ -93,11 +101,11 @@
           ],
           "final_morale": 0.0,
           "final_order": "retreat",
-          "location": "Northwest approach (lured out of bay)",
-          "loss_rate": 0.9735,
-          "losses": 5841,
+          "location": "North of Hansando (lured out of Gadeokdo bay per Nanjung Ilgi)",
+          "loss_rate": 0.9912,
+          "losses": 5947,
           "mobility_class": "warship",
-          "personnel_final": 159,
+          "personnel_final": 53,
           "personnel_initial": 6000,
           "personnel_range": [
             4000,
@@ -113,9 +121,9 @@
       ]
     },
     "joseon": {
-      "loss_rate": 0.1253,
-      "losses": 564,
-      "personnel_final": 3936,
+      "loss_rate": 0.114,
+      "losses": 513,
+      "personnel_final": 3987,
       "personnel_initial": 4500,
       "routed": false,
       "units": [
@@ -123,13 +131,13 @@
           "assumption_ids": [
             "ASSUMP-HANSAN-DEM-POS-01"
           ],
-          "final_morale": 0.915,
+          "final_morale": 0.922,
           "final_order": "attack",
-          "location": "Hansando north strait (ambush position)",
-          "loss_rate": 0.1253,
-          "losses": 564,
+          "location": "South of Hansando (open water, ambush after feigned retreat)",
+          "loss_rate": 0.114,
+          "losses": 513,
           "mobility_class": "warship",
-          "personnel_final": 3936,
+          "personnel_final": 3987,
           "personnel_initial": 4500,
           "personnel_range": [
             3000,

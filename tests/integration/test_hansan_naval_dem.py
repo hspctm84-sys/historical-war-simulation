@@ -27,8 +27,9 @@ class TestSeaTerrainSupport:
         assert get_terrain_cost(TerrainType.SEA, MobilityClass.HEAVY_INFANTRY) >= 6.0
         # SEA row explicitly covers all mobility classes (naval + land fallbacks)
         assert set(BASE_TERRAIN_COSTS[TerrainType.SEA]) == set(MobilityClass)
-        # legacy land rows fall back to default cost for naval classes (unchanged behavior)
-        assert get_terrain_cost(TerrainType.PLAINS, MobilityClass.WARSHIP) == 1.5
+        # S2: ships are grounded on land terrains (routing treats them blocked)
+        assert get_terrain_cost(TerrainType.PLAINS, MobilityClass.WARSHIP) == 9.0
+        assert get_terrain_cost(TerrainType.MOUNTAIN, MobilityClass.NAVAL_TRANSPORT) == 9.0
 
     def test_classify_sea_only_when_opted_in(self):
         # legacy behavior unchanged (no sea_level key)

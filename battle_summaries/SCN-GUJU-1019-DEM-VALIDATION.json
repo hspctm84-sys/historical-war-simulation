@@ -9,26 +9,10 @@
   },
   "key_events": [
     {
-      "attacker_losses": 3941,
-      "defender_losses": 54807,
+      "attacker_losses": 4321,
+      "defender_losses": 49984,
       "kind": "combat",
-      "location": "(21.0, 43.5) [plains]",
-      "step": 1,
-      "winner_side": "goryeo"
-    },
-    {
-      "attacker_losses": 1170,
-      "defender_losses": 27115,
-      "kind": "combat",
-      "location": "(21.0, 43.5) [plains]",
-      "step": 2,
-      "winner_side": "goryeo"
-    },
-    {
-      "attacker_losses": 53,
-      "defender_losses": 10846,
-      "kind": "combat",
-      "location": "(21.0, 43.5) [plains]",
+      "location": "(20.0, 45.0) [plains]",
       "step": 2,
       "winner_side": "goryeo"
     },
@@ -55,14 +39,14 @@
     "winner": "goryeo"
   },
   "outcome_method": "retreat-order heuristic; objectives, orderly withdrawal and historical victory are not validated",
-  "run_hash": "ce73083272d8fa76495edf3cc7e9c5191cd8d2221d45531a13b1bdec2893df2a",
-  "run_id": "RUN-SCN-GUJU-1019-DEM-VALIDATION-ce73083272d8",
+  "run_hash": "a9160dc91dc19e1b6d75ceb9bccc4c206c747ac8814b517e6f3b186a0042002a",
+  "run_id": "RUN-SCN-GUJU-1019-DEM-VALIDATION-a9160dc91dc1",
   "schema": "battle_summary.v1",
   "sides": {
     "goryeo": {
-      "loss_rate": 0.0323,
-      "losses": 5164,
-      "personnel_final": 154836,
+      "loss_rate": 0.027,
+      "losses": 4321,
+      "personnel_final": 155679,
       "personnel_initial": 160000,
       "routed": false,
       "units": [
@@ -70,13 +54,13 @@
           "assumption_ids": [
             "ASSUMP-GUJU-DEM-POS-01"
           ],
-          "final_morale": 0.933,
+          "final_morale": 0.936,
           "final_order": "attack",
           "location": "Guju (Kusong basin, Kuryong river plain)",
-          "loss_rate": 0.0341,
-          "losses": 5111,
+          "loss_rate": 0.0288,
+          "losses": 4321,
           "mobility_class": "heavy_infantry",
-          "personnel_final": 144889,
+          "personnel_final": 145679,
           "personnel_initial": 150000,
           "personnel_range": [
             100000,
@@ -92,13 +76,13 @@
           "assumption_ids": [
             "ASSUMP-GUJU-DEM-POS-02"
           ],
-          "final_morale": 0.997,
+          "final_morale": 1.0,
           "final_order": "attack",
           "location": "Western hills (flank approach)",
-          "loss_rate": 0.0053,
-          "losses": 53,
+          "loss_rate": 0.0,
+          "losses": 0,
           "mobility_class": "heavy_cavalry",
-          "personnel_final": 9947,
+          "personnel_final": 10000,
           "personnel_initial": 10000,
           "personnel_range": [
             8000,
@@ -113,9 +97,9 @@
       ]
     },
     "khitan": {
-      "loss_rate": 0.9277,
-      "losses": 92768,
-      "personnel_final": 7232,
+      "loss_rate": 0.4998,
+      "losses": 49984,
+      "personnel_final": 50016,
       "personnel_initial": 100000,
       "routed": true,
       "units": [
@@ -126,10 +110,10 @@
           "final_morale": 0.0,
           "final_order": "retreat",
           "location": "Retreating column north of Gaegyeong axis",
-          "loss_rate": 0.9277,
-          "losses": 92768,
+          "loss_rate": 0.4998,
+          "losses": 49984,
           "mobility_class": "heavy_cavalry",
-          "personnel_final": 7232,
+          "personnel_final": 50016,
           "personnel_initial": 100000,
           "personnel_range": [
             80000,

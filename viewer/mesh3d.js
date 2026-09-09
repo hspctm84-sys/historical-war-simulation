@@ -96,9 +96,11 @@
   }
 
   /**
-   * Mount a full 3D scene into a container.
+   * Mount a full 3D scene into a container with timeline + orbit controls.
    * opts: { matrix, scenario, run, step }
-   * Returns { renderer, scene, camera, setStep(n) } for timeline control.
+   * setStep(n): 0 = initial scenario units; 1..completed_steps use engine
+   * unit_snapshots (T12), falling back to initial/final for legacy runs.
+   * Returns { renderer, scene, camera, setStep, stepUnits(n), steps }.
    */
   function mount(container, opts) {
     var THREE = root.THREE;
@@ -112,33 +114,69 @@
 
     var scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1a2233);
-    scene.fog = new THREE.Fog(0x1a2233, 120, 400);
+    scene.fog = new THREE.Fog(0x1a2233, 160, 520);
 
-    var camera = new THREE.PerspectiveCamera(55, W / H, 0.1, 1000);
-    camera.position.set(0, 90, 160);
-    camera.lookAt(0, 0, 0);
+    var camera = new THREE.PerspectiveCamera(55, W / H, 0.1, 1500);
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.55));
     var sun = new THREE.DirectionalLight(0xfff2d9, 1.1);
     sun.position.set(-80, 120, 60);
     scene.add(sun);
 
-    scene.add(buildTerrainMesh(THREE, matrix, scenario, 3.0));
+    // Pivot group so orbit drag rotates the world around its center.
+    var pivot = new THREE.Group();
+    pivot.add(buildTerrainMesh(THREE, matrix, scenario, 3.0));
+    scene.add(pivot);
+
+    var steps = run.completed_steps;
+    var snapshots = run.unit_snapshots || [];
+    function stepUnits(n) {
+      if (n <= 0) return scenario.units;
+      if (snapshots.length === steps && snapshots[n - 1]) return snapshots[n - 1].units;
+      return (n >= steps) ? run.final_units : scenario.units;
+    }
 
     var unitsGroup = null;
     function setStep(n) {
-      if (unitsGroup) scene.remove(unitsGroup);
-      var step = Math.max(0, Math.min(n, run.completed_steps));
-      // Reconstruct unit states at `step` from movement/combat events is engine-side;
-      // for the loader we place final states when step == completed, initial otherwise.
-      var units = (step >= run.completed_steps) ? run.final_units : scenario.units;
-      unitsGroup = buildUnitMarkers(THREE, matrix, scenario, units);
-      scene.add(unitsGroup);
+      if (unitsGroup) pivot.remove(unitsGroup);
+      unitsGroup = buildUnitMarkers(THREE, matrix, scenario, stepUnits(n));
+      pivot.add(unitsGroup);
     }
-    setStep(opts.step === undefined ? run.completed_steps : opts.step);
+    setStep(opts.step === undefined ? steps : opts.step);
+
+    // Minimal custom orbit: drag = yaw/pitch, wheel = dolly. No extra CDN.
+    var yaw = 0, pitch = 0.62, dist = 170;
+    function applyCamera() {
+      camera.position.set(
+        dist * Math.sin(yaw) * Math.cos(pitch),
+        dist * Math.sin(pitch),
+        dist * Math.cos(yaw) * Math.cos(pitch));
+      camera.lookAt(0, 0, 0);
+    }
+    applyCamera();
+    var dragging = false, lastX = 0, lastY = 0;
+    var el = renderer.domElement;
+    el.style.cursor = "grab";
+    el.addEventListener("pointerdown", function (e) { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    el.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      yaw += (e.clientX - lastX) * 0.006;
+      pitch = Math.max(0.12, Math.min(1.35, pitch + (e.clientY - lastY) * 0.005));
+      lastX = e.clientX; lastY = e.clientY;
+      applyCamera();
+    });
+    el.addEventListener("pointerup", function () { dragging = false; });
+    el.addEventListener("pointerleave", function () { dragging = false; });
+    el.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      dist = Math.max(60, Math.min(420, dist + (e.deltaY > 0 ? 12 : -12)));
+      applyCamera();
+    }, { passive: false });
 
     (function loop() { requestAnimationFrame(loop); renderer.render(scene, camera); })();
-    return { renderer: renderer, scene: scene, camera: camera, setStep: setStep };
+    return { renderer: renderer, scene: scene, camera: camera, setStep: setStep,
+             stepUnits: stepUnits, steps: steps,
+             resetView: function () { yaw = 0; pitch = 0.62; dist = 170; applyCamera(); } };
   }
 
   return {

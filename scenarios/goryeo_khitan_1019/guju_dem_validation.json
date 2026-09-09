@@ -3518,7 +3518,8 @@
       "cell_km": 1.0,
       "row0_is_north": true,
       "note": "cell (x,y) -> lon = lon_min + (x+0.5)*cell_km/(111.32*cos(lat)), lat = lat_max - (y+0.5)*cell_km/110.57"
-    }
+    },
+    "routing": true
   },
   "units": [
     {

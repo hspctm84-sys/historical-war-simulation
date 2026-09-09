@@ -64,6 +64,113 @@ KM_PER_STEP_BY_MOBILITY: Dict[str, float] = {
 # the legacy exact-position contact is preserved (radius degenerates to 0).
 ENGAGEMENT_RADIUS_KM: float = 2.0
 
+# S2 routing: cells at/above this terrain cost are impassable for the mobility
+# class (open water for land powers, land for ships). Below it, cells are
+# traversable with per-cell cost weighting.
+IMPASSABLE_COST: float = 6.0
+
+# Fixed neighbor order keeps Dijkstra tie-breaks deterministic across runs.
+_NEIGHBOR_ORDER = ((0, -1), (1, 0), (0, 1), (-1, 0))  # N, E, S, W
+
+
+def _grid_route(
+    grid: Dict[str, Any],
+    start: Tuple[float, float],
+    goal: Tuple[float, float],
+    mobility: MobilityClass,
+) -> Optional[List[Tuple[float, float]]]:
+    """Deterministic Dijkstra over grid cells weighted by terrain cost (S2).
+
+    Returns a cell path from start to goal, or None when unreachable. Ships
+    route around islands; land units avoid open water, because cells with cost
+    >= IMPASSABLE_COST are blocked for that mobility class. Neighbor order is
+    fixed (N,E,S,W) and heap ties compare (cost, x, y), so paths are stable.
+    """
+    import heapq
+
+    width = int(grid.get("width", 0))
+    height = int(grid.get("height", 0))
+    sx = int(max(0, min(width - 1, round(start[0]))))
+    sy = int(max(0, min(height - 1, round(start[1]))))
+    gx = int(max(0, min(width - 1, round(goal[0]))))
+    gy = int(max(0, min(height - 1, round(goal[1]))))
+    if (sx, sy) == (gx, gy):
+        return [(float(sx), float(sy))]
+
+    dist: Dict[Tuple[int, int], float] = {(sx, sy): 0.0}
+    prev: Dict[Tuple[int, int], Tuple[int, int]] = {}
+    heap: List[Tuple[float, int, int]] = [(0.0, sx, sy)]
+    found = False
+    while heap:
+        d, cx, cy = heapq.heappop(heap)
+        if (cx, cy) == (gx, gy):
+            found = True
+            break
+        if d > dist.get((cx, cy), float("inf")) + 1e-9:
+            continue
+        for dx, dy in _NEIGHBOR_ORDER:
+            nx_, ny_ = cx + dx, cy + dy
+            if not (0 <= nx_ < width and 0 <= ny_ < height):
+                continue
+            cost = get_terrain_cost(_terrain_at(grid, float(nx_), float(ny_)), mobility)
+            if cost >= IMPASSABLE_COST:
+                continue
+            nd = d + cost
+            if nd < dist.get((nx_, ny_), float("inf")) - 1e-9:
+                dist[(nx_, ny_)] = nd
+                prev[(nx_, ny_)] = (cx, cy)
+                heapq.heappush(heap, (nd, nx_, ny_))
+    if not found:
+        return None
+    path: List[Tuple[float, float]] = []
+    node: Tuple[int, int] = (gx, gy)
+    while node != (sx, sy):
+        path.append((float(node[0]), float(node[1])))
+        node = prev[node]
+    path.append((float(sx), float(sy)))
+    path.reverse()
+    return path
+
+
+def _advance_along_path(
+    pos: Tuple[float, float],
+    path: List[Tuple[float, float]],
+    budget_cells: float,
+    grid: Dict[str, Any],
+    mobility: MobilityClass,
+) -> Tuple[float, float, List[Tuple[float, float]]]:
+    """Walk budget_cells of cost-weighted movement along path from pos.
+
+    Returns (new_x, new_y, visited_waypoints). Each cell entry consumes that
+    cell's terrain cost from the budget; movement stops mid-segment when the
+    budget runs out.
+    """
+    remaining = budget_cells
+    x, y = pos
+    visited: List[Tuple[float, float]] = []
+    moved = 0.0
+    for (px, py) in path[1:]:
+        seg = ((px - x) ** 2 + (py - y) ** 2) ** 0.5
+        if seg < 1e-9:
+            continue
+        cost = get_terrain_cost(_terrain_at(grid, px, py), mobility)
+        # distance we can cover this step (in cells) given remaining budget/cost
+        reach = remaining / max(0.5, cost)
+        if reach >= seg:
+            x, y = px, py
+            remaining -= seg * max(0.5, cost)
+            moved += seg
+            visited.append((x, y))
+        else:
+            x = round(x + (px - x) * (reach / seg), 3)
+            y = round(y + (py - y) * (reach / seg), 3)
+            moved += reach
+            visited.append((x, y))
+            return x, y, visited, moved
+        if remaining <= 0:
+            break
+    return round(x, 3), round(y, 3), visited, moved
+
 
 def _terrain_at(grid: Optional[Dict[str, Any]], x: float, y: float) -> TerrainType:
     """Look up terrain for a continuous coordinate on the grid (clamp to bounds)."""
@@ -144,12 +251,6 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
     if target_coord is None:
         return
 
-    dx = target_coord[0] - unit.position_x
-    dy = target_coord[1] - unit.position_y
-    dist = (dx * dx + dy * dy) ** 0.5
-    if dist < 1e-6:
-        return
-
     # Grid scale: km per cell (default 1.0 preserves legacy km==cell semantics).
     try:
         cell_km = float(grid.get("cell_km", 1.0))
@@ -168,11 +269,34 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
     eff *= max(0.2, 1.0 - 0.5 * unit.fatigue)
     # Convert the km budget into grid cells for this step.
     eff_cells = eff / cell_km
-    km = min(eff_cells, dist)
-    nx = unit.position_x + (dx / dist) * km
-    ny = unit.position_y + (dy / dist) * km
-    unit.position_x = round(nx, 3)
-    unit.position_y = round(ny, 3)
+
+    routed_path: Optional[List[Tuple[float, float]]] = None
+    if grid.get("routing"):
+        # S2 terrain-aware routing: follow passable cells around obstacles.
+        route = _grid_route(grid, (unit.position_x, unit.position_y),
+                            target_coord, unit.mobility_class)
+        if route and len(route) > 1:
+            routed_path = route
+            nx, ny, _visited, moved_cells = _advance_along_path(
+                (unit.position_x, unit.position_y), route, eff_cells, grid, unit.mobility_class)
+            unit.position_x, unit.position_y = nx, ny
+        else:
+            # Unreachable target (e.g. blockaded fleet): hold position this step.
+            return
+
+    if routed_path is None:
+        dx = target_coord[0] - unit.position_x
+        dy = target_coord[1] - unit.position_y
+        dist = (dx * dx + dy * dy) ** 0.5
+        if dist < 1e-6:
+            return
+        km = min(eff_cells, dist)
+        nx = unit.position_x + (dx / dist) * km
+        ny = unit.position_y + (dy / dist) * km
+        unit.position_x = round(nx, 3)
+        unit.position_y = round(ny, 3)
+    else:
+        km = moved_cells  # actual distance covered along the route (cells)
     events.append(
         SimulationEvent(
             step=step_index,
@@ -180,6 +304,7 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
             description=(
                 f"{unit.unit_id} moved {round(km * cell_km, 2)} km toward {target_label} "
                 f"on {terrain.value} (cost {t_cost}) -> ({unit.position_x}, {unit.position_y})"
+                + (" [routed]" if routed_path else "")
             ),
             payload={
                 "unit_id": unit.unit_id,
@@ -189,6 +314,8 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
                 "terrain_cost": t_cost,
                 "target": target_label,
                 "new_position": [unit.position_x, unit.position_y],
+                "routed": bool(routed_path),
+                "path": [[round(px, 2), round(py, 2)] for px, py in (routed_path or [])],
             },
         )
     )

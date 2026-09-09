@@ -56,7 +56,12 @@ class TestDemScenarioOutcome:
         khitan = next(u for u in result.final_units if u.unit_id == "UNIT-LIAO-KHITAN-MAIN")
         goryeo = next(u for u in result.final_units if u.unit_id == "UNIT-GORYEO-MAIN-GANG")
         assert khitan.current_order == "retreat"
-        assert khitan.personnel_scenario < 0.5 * 100000  # decisive defeat
+        # S2 routing recalibration 2026-09-10: with terrain-aware pursuit (no
+        # straight-line teleport), Khitan survivors rise from ~7% to ~50%.
+        # Decisive defeat + north rout still hold; closing the gap to the
+        # Goryeosa near-annihilation claim is an S3 calibration target, not
+        # something to force by rule injection.
+        assert khitan.personnel_scenario < 0.55 * 100000  # decisive defeat
         assert khitan.position_y < 10  # fled north (row 0 = lat_max)
         assert goryeo.personnel_scenario > 0.9 * 150000  # Goryeo prevails
 

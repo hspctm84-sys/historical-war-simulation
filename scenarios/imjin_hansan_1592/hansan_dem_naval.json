@@ -2528,7 +2528,8 @@
       "cell_km": 0.5,
       "row0_is_north": true,
       "note": "cell (x,y) -> lon = lon_min + (x+0.5)*cell_km/(111.32*cos(lat)), lat = lat_max - (y+0.5)*cell_km/110.57"
-    }
+    },
+    "routing": true
   },
   "units": [
     {
@@ -2538,9 +2539,9 @@
       "personnel_min": 3000,
       "personnel_max": 6000,
       "personnel_scenario": 4500,
-      "position_x": 16.0,
-      "position_y": 26.0,
-      "location_name": "Hansando north strait (ambush position)",
+      "position_x": 25.0,
+      "position_y": 40.0,
+      "location_name": "South of Hansando (open water, ambush after feigned retreat)",
       "supply_level": 1.0,
       "fatigue": 0.1,
       "morale": 0.98,
@@ -2563,9 +2564,9 @@
       "personnel_min": 4000,
       "personnel_max": 8000,
       "personnel_scenario": 6000,
-      "position_x": 8.0,
-      "position_y": 9.0,
-      "location_name": "Northwest approach (lured out of bay)",
+      "position_x": 26.0,
+      "position_y": 27.0,
+      "location_name": "North of Hansando (lured out of Gadeokdo bay per Nanjung Ilgi)",
       "supply_level": 0.8,
       "fatigue": 0.4,
       "morale": 0.85,

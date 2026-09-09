@@ -27,10 +27,12 @@
     "T13": "passed (SEA terrain + opt-in sea classification, Hansando 1592 real-DEM naval grid 55x44@0.5km, crane-wing ambush scenario: japan 6000->159 all combat on sea, 127/127 tests, batch 10/10 deterministic)",
     "T14": "passed (battle_summary.v1 emission per charter section 5: sides math, provenance/assumption passthrough with non-historical flags, key events, georeferenced terrain block, deterministic serialization; war-sim summary CLI; 135/135 tests)",
     "S0": "claimed (order WAR-SIM-SYSTEM-P0-20260908-v1, workshare help-1788819853816 by dsh): contracts.py six versioned record families + JSON schema export, docs/S0_CONTRACTS_BASELINE.md (semantics/versioning/migration/source inventory); manifest reconciliation 26/27+benign README link; 179/179 tests",
-    "S1": "in_progress (evidence+run store core landed: append-only SourceClaim store with gate-ladder+auditable downgrades, RunManifestStore with identity-collision rejection and tamper-evident digest verification; 189/189 tests; S1 remaining: engine->store wiring + legacy migration run)"
+    "S1": "in_progress (evidence+run store core landed: append-only SourceClaim store with gate-ladder+auditable downgrades, RunManifestStore with identity-collision rejection and tamper-evident digest verification; 189/189 tests; S1 remaining: engine->store wiring + legacy migration run)",
+    "S2a": "passed (terrain-aware Dijkstra routing integrated into engine loop: grid[routing] opt-in, ships blocked on land 9.0, actual-distance reporting, naval repositioning to connected DEM basin, viewer data resync tooling; 189/189 tests; Guju outcome recalibrated to 50% losses - pursuit no longer teleports, gap to Goryeosa claim logged as S3 calibration target)",
+    "S2b": "passed (3D UI: timeline slider, play/pause/step/reset buttons, speed select, snapshot-driven per-step units, custom orbit camera drag/wheel, morale bars; headless verified 0 errors)"
   },
-  "current_task": "S1",
-  "last_completed_task": "S0",
+  "current_task": "S2",
+  "last_completed_task": "S1",
   "status": "ENGINE_RUNNABLE",
   "blocked_reason": null,
   "environment": {
