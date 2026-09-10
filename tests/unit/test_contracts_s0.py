@@ -35,6 +35,18 @@ class TestSourceClaimGate:
         claim3 = claim.model_copy(update={"status": "reviewed_claim"})
         assert claim3.enters_historical_overlay() is True  # only reviewed gate
 
+    def test_source_version_and_rights_default_unknown(self):
+        """S0 correction (GPT verdict): no inference — version/rights start UNKNOWN."""
+        claim = SourceClaim(claim_id="C1", source_title="고려사", locator="94권")
+        assert claim.source_version == "UNKNOWN"
+        assert claim.rights == "unknown"
+
+    def test_source_version_and_rights_are_explicit_fields(self):
+        claim = SourceClaim(claim_id="C1", source_title="고려사", locator="94권",
+                            source_version="KoreaEdition1957", rights="public_domain")
+        assert claim.source_version == "KoreaEdition1957"
+        assert claim.rights == "public_domain"
+
     def test_no_promotion_path_from_assumption(self):
         """The schema has no field that turns an assumption into a claim."""
         fields = set(SourceClaim.model_fields)

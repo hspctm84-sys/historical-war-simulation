@@ -1,0 +1,16 @@
+{
+  "evidence_kind": "s0_schema_hashes",
+  "contract_version": "s0.contracts.v1",
+  "generated_at": "2026-09-10T08:50:02.827253+00:00",
+  "commit": "4f9e733e534dfed807f1d1da1c1bb936ba35598c",
+  "tree": "cab15918b52c0df1fd5fe125b28da5781865d74c",
+  "contracts_source_sha256": "63abb792187cd540658173aeb4025f4903822ae1891b1e95d9c91308c6c39df7",
+  "schemas": {
+    "CommandRecord.schema.json": "8a463f2780c126b8ed0c81aab35ef8cb8ffc1ebaac4e74ef1f45c865f05f45a6",
+    "EvaluationRecord.schema.json": "2e9ef847a9ba807d6817834546672f67bee2b4991f226f11e444bb02fef8e51e",
+    "RenderManifest.schema.json": "343d881f32901bcdd201c1a4153643a6002fd3dde0a373725b6ad5d7605c0cb5",
+    "RunManifest.schema.json": "61cbbef6db15d1d1413a2b19a3736251fbf51e34aad6521bab03e08100cfc558",
+    "ScenarioRecord.schema.json": "be0c73a69471ebf52462fd702af169fb9ab4b78f6071f6b45121451b08a23580",
+    "SourceClaim.schema.json": "5d2b4761c6eae38f6d9a7e6439c0c6c165134e610b705b4e47fc23581bdb9350"
+  }
+}
