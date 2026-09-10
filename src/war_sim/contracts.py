@@ -26,7 +26,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 SCHEMA_CONTRACT_VERSION = "s0.contracts.v1"
 
@@ -66,22 +66,56 @@ class GeoLocation(BaseModel):
     provenance: str = "SIMULATION_ASSUMPTION"  # or DERIVED_GEOREFERENCE etc.
 
 
+class SourceVersion(BaseModel):
+    """Durable source-version identity (S0-R2 correction).
+
+    Content-addressed: identity_sha256() covers every governed field, so a
+    changed edition/date/hash/rights/locator produces a DIFFERENT identity.
+    Conflicting SourceVersions are retained side by side (distinct version_id
+    or differing content hash => distinct record), never overwritten.
+    Defaults encode unresolved state: rights/verification/attribution UNKNOWN.
+    """
+    version_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+    source_title: str
+    edition: str = "UNKNOWN"
+    publication_date: str = "UNKNOWN"
+    locator: str = ""                      # volume/chapter/page/entry for this version
+    stable_url: Optional[str] = None
+    raw_sha256: Optional[str] = None       # sha256 of the raw artifact; None => UNKNOWN
+    rights_status: str = "unknown"         # public_domain | cc_license:<x> | restricted | unknown
+    rights_basis: str = "UNKNOWN"          # where the rights determination came from
+    attribution_requirement: str = "UNKNOWN"
+    verification_state: str = Field(default="unverified",
+                                    pattern="^(unverified|passage_checked|reviewed)$")
+    reviewer: Optional[str] = None
+    notes: str = ""
+
+    @model_validator(mode="after")
+    def validate_rights_basis(self) -> "SourceVersion":
+        # S0-R2: a rights determination without a basis is an inference —
+        # forbidden at schema level (public accessibility != redistribution right).
+        if self.rights_status != "unknown" and self.rights_basis == "UNKNOWN":
+            raise ValueError("rights_status requires an explicit rights_basis (no inference)")
+        return self
+
+    def identity_sha256(self) -> str:
+        import hashlib as _h
+        import json as _j
+        payload = _j.dumps(self.model_dump(), sort_keys=True, ensure_ascii=False)
+        return _h.sha256(payload.encode("utf-8")).hexdigest()
+
+
 class SourceClaim(BaseModel):
     """A historical statement with gate status and exact traceability.
 
-    S0 correction (GPT supervisor verdict 2026-09-10): explicit source_version
-    and rights fields — public accessibility never implies redistribution
-    rights, and every claim is pinned to a source version. Both default to
-    UNKNOWN/unknown; inference is forbidden.
+    S0-R2 correction: references a durable SourceVersion identity by
+    ``source_version_id`` instead of free-string version/rights labels.
+    Rights/version facts live ONLY on the SourceVersion record (evidence
+    layer); claims and downstream layers cannot restate them.
     """
     claim_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
     status: ClaimStatus = ClaimStatus.METADATA_ONLY
-    source_title: str
-    source_version: str = "UNKNOWN"      # edition/printing/dataset version of the source itself
-    edition: Optional[str] = None
-    institution: Optional[str] = None
-    stable_url: Optional[str] = None
-    rights: str = "unknown"              # public_domain | cc_license:<x> | restricted | unknown
+    source_version_id: str = "UNKNOWN"     # -> SourceVersion.version_id
     locator: str                              # volume/chapter/page/entry
     original_passage: str = ""                # verbatim; empty until text_verified
     language: str = "lzh"
@@ -91,7 +125,6 @@ class SourceClaim(BaseModel):
     locations: List[GeoLocation] = Field(default_factory=list)
     quantities: List[Dict[str, Any]] = Field(default_factory=list)  # value range + unit + class
     contradictions_with: List[str] = Field(default_factory=list)    # claim_ids
-    checksum: Optional[str] = None            # sha256 of source artifact
     notes: str = ""
 
     def enters_historical_overlay(self) -> bool:
@@ -171,6 +204,7 @@ class RenderManifest(BaseModel):
 
 
 ALL_CONTRACT_MODELS = {
+    "SourceVersion": SourceVersion,
     "SourceClaim": SourceClaim,
     "ScenarioRecord": ScenarioRecord,
     "CommandRecord": CommandRecord,

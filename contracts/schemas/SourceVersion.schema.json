@@ -1,0 +1,97 @@
+{
+  "description": "Durable source-version identity (S0-R2 correction).\n\nContent-addressed: identity_sha256() covers every governed field, so a\nchanged edition/date/hash/rights/locator produces a DIFFERENT identity.\nConflicting SourceVersions are retained side by side (distinct version_id\nor differing content hash => distinct record), never overwritten.\nDefaults encode unresolved state: rights/verification/attribution UNKNOWN.",
+  "properties": {
+    "version_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+      "title": "Version Id",
+      "type": "string"
+    },
+    "source_title": {
+      "title": "Source Title",
+      "type": "string"
+    },
+    "edition": {
+      "default": "UNKNOWN",
+      "title": "Edition",
+      "type": "string"
+    },
+    "publication_date": {
+      "default": "UNKNOWN",
+      "title": "Publication Date",
+      "type": "string"
+    },
+    "locator": {
+      "default": "",
+      "title": "Locator",
+      "type": "string"
+    },
+    "stable_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stable Url"
+    },
+    "raw_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Raw Sha256"
+    },
+    "rights_status": {
+      "default": "unknown",
+      "title": "Rights Status",
+      "type": "string"
+    },
+    "rights_basis": {
+      "default": "UNKNOWN",
+      "title": "Rights Basis",
+      "type": "string"
+    },
+    "attribution_requirement": {
+      "default": "UNKNOWN",
+      "title": "Attribution Requirement",
+      "type": "string"
+    },
+    "verification_state": {
+      "default": "unverified",
+      "pattern": "^(unverified|passage_checked|reviewed)$",
+      "title": "Verification State",
+      "type": "string"
+    },
+    "reviewer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reviewer"
+    },
+    "notes": {
+      "default": "",
+      "title": "Notes",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version_id",
+    "source_title"
+  ],
+  "title": "SourceVersion",
+  "type": "object"
+}

@@ -20,7 +20,8 @@ from war_sim.store import (
 
 def _claim(status: str = "metadata_only", cid: str = "C-001") -> SourceClaim:
     return SourceClaim(claim_id=cid, status=status,
-                       source_title="高麗史", locator="94권 강감찬전")
+                       source_version_id="SV-GORYEOSA-GWANGJONG-UNKNOWN",
+                       locator="94권 강감찬전")
 
 
 class TestSourceClaimStore:

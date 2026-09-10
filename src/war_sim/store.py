@@ -25,6 +25,7 @@ from war_sim.contracts import (
     ClaimStatus,
     RunManifest,
     SourceClaim,
+    SourceVersion,
     SCHEMA_CONTRACT_VERSION,
 )
 
@@ -33,6 +34,65 @@ GATE_ORDER = {ClaimStatus.METADATA_ONLY: 0, ClaimStatus.TEXT_VERIFIED: 1, ClaimS
 
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+class SourceVersionStore:
+    """Content-addressed SourceVersion identities (S0-R2).
+
+    - identity = version_id + identity_sha256 over all governed fields.
+    - Re-putting identical content is a no-op.
+    - Same version_id with DIFFERENT content is rejected (immutable identity).
+    - Conflicting versions of a source coexist under distinct version_ids;
+      nothing is ever overwritten (evidence retention per hub invariant).
+    """
+
+    def __init__(self, root: str | Path):
+        self.root = Path(root)
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.file = self.root / "source_versions.jsonl"
+
+    def _read_all(self) -> List[Dict[str, Any]]:
+        if not self.file.exists():
+            return []
+        out = []
+        for line in self.file.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line:
+                out.append(json.loads(line))
+        return out
+
+    def put(self, sv: SourceVersion) -> str:
+        for entry in self._read_all():
+            if entry["version"]["version_id"] == sv.version_id:
+                if entry["identity_sha256"] == sv.identity_sha256():
+                    return sv.version_id  # identical no-op
+                raise ValueError(
+                    f"{sv.version_id}: SourceVersion identity conflict - immutable; "
+                    "register the changed source as a new version_id, retain both")
+        entry = {
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+            "identity_sha256": sv.identity_sha256(),
+            "version": sv.model_dump(),
+        }
+        with self.file.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        return sv.version_id
+
+    def get(self, version_id: str) -> Optional[SourceVersion]:
+        for entry in self._read_all():
+            if entry["version"]["version_id"] == version_id:
+                return SourceVersion(**entry["version"])
+        return None
+
+    def all_for_title(self, source_title: str) -> List[SourceVersion]:
+        return [SourceVersion(**e["version"]) for e in self._read_all()
+                if e["version"]["source_title"] == source_title]
+
+    def resolve_claim(self, claim: SourceClaim) -> Optional[SourceVersion]:
+        """Scenario/claim trace: resolve a claim to its exact SourceVersion."""
+        if claim.source_version_id == "UNKNOWN":
+            return None
+        return self.get(claim.source_version_id)
 
 
 class SourceClaimStore:

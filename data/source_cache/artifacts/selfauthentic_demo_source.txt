@@ -1,0 +1,4 @@
+Self-authored war-sim test artifact.
+This file exists so the SourceVersion pipeline has one fully verified,
+public-domain source with a computable raw hash.
+It carries no historical claims.

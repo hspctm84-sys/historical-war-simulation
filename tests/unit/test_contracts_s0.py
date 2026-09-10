@@ -27,7 +27,7 @@ from war_sim.contracts import (
 
 class TestSourceClaimGate:
     def test_status_gate_ordering(self):
-        claim = SourceClaim(claim_id="C1", source_title="고려사", locator="94권")
+        claim = SourceClaim(claim_id="C1", locator="94권")
         assert claim.status == ClaimStatus.METADATA_ONLY
         assert claim.enters_historical_overlay() is False
         claim2 = claim.model_copy(update={"status": "text_verified"})
@@ -35,17 +35,13 @@ class TestSourceClaimGate:
         claim3 = claim.model_copy(update={"status": "reviewed_claim"})
         assert claim3.enters_historical_overlay() is True  # only reviewed gate
 
-    def test_source_version_and_rights_default_unknown(self):
-        """S0 correction (GPT verdict): no inference — version/rights start UNKNOWN."""
-        claim = SourceClaim(claim_id="C1", source_title="고려사", locator="94권")
-        assert claim.source_version == "UNKNOWN"
-        assert claim.rights == "unknown"
-
-    def test_source_version_and_rights_are_explicit_fields(self):
-        claim = SourceClaim(claim_id="C1", source_title="고려사", locator="94권",
-                            source_version="KoreaEdition1957", rights="public_domain")
-        assert claim.source_version == "KoreaEdition1957"
-        assert claim.rights == "public_domain"
+    def test_claim_references_version_identity_not_free_labels(self):
+        """S0-R2: claims carry source_version_id; rights/version facts are absent."""
+        claim = SourceClaim(claim_id="C1", locator="94권")
+        assert claim.source_version_id == "UNKNOWN"
+        fields = set(SourceClaim.model_fields)
+        # schema-level layer proof: claims cannot restate rights/verification facts
+        assert not {"rights", "rights_basis", "verification_state", "reviewer"} & fields
 
     def test_no_promotion_path_from_assumption(self):
         """The schema has no field that turns an assumption into a claim."""
@@ -54,7 +50,7 @@ class TestSourceClaimGate:
 
     def test_invalid_claim_id_rejected(self):
         with pytest.raises(ValidationError):
-            SourceClaim(claim_id="__bad id!", source_title="x", locator="y")
+            SourceClaim(claim_id="__bad id!", locator="y")
 
 
 class TestScenarioModeContract:
@@ -107,9 +103,9 @@ class TestRenderManifest:
 
 
 class TestSchemaExport:
-    def test_export_all_six(self, tmp_path):
+    def test_export_all_seven(self, tmp_path):
         paths = export_json_schemas(tmp_path)
-        assert len(paths) == len(ALL_CONTRACT_MODELS) == 6
+        assert len(paths) == len(ALL_CONTRACT_MODELS) == 7
         for p in paths:
             doc = json.loads(p.read_text(encoding="utf-8"))
             assert "properties" in doc

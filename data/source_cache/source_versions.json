@@ -1,0 +1,32 @@
+[
+  {
+    "version_id": "SV-SELFTEST-DOMAIN-V1",
+    "source_title": "War Sim Self-Authored Test Artifact",
+    "edition": "v1",
+    "publication_date": "2026-09-10",
+    "locator": "data/source_cache/artifacts/selfauthentic_demo_source.txt",
+    "stable_url": null,
+    "raw_sha256": "COMPUTED_AT_TEST_TIME",
+    "rights_status": "public_domain",
+    "rights_basis": "authored in-repo by the executor for pipeline testing; no third-party content",
+    "attribution_requirement": "none (synthetic test artifact)",
+    "verification_state": "reviewed",
+    "reviewer": "dsh (author attestation, synthetic fixture)",
+    "notes": "VERIFIED-side fixture: demonstrates a complete SourceVersion identity with a real raw artifact whose hash tests recompute from disk."
+  },
+  {
+    "version_id": "SV-GORYEOSA-GWANGJONG-UNKNOWN",
+    "source_title": "高麗史 (Goryeosa)",
+    "edition": "UNKNOWN",
+    "publication_date": "UNKNOWN",
+    "locator": "卷94 列傳7 康兆 (volume/chapter per secondary metadata)",
+    "stable_url": null,
+    "raw_sha256": null,
+    "rights_status": "unknown",
+    "rights_basis": "UNKNOWN",
+    "attribution_requirement": "UNKNOWN",
+    "verification_state": "unverified",
+    "reviewer": null,
+    "notes": "UNRESOLVED-side fixture: the classical text is publicly accessible in principle, but edition, raw hash, and redistribution rights are UNKNOWN until a specific scan/edition is fetched and reviewed. Public accessibility != redistribution right."
+  }
+]

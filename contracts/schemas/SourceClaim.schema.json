@@ -79,7 +79,7 @@
       "type": "object"
     }
   },
-  "description": "A historical statement with gate status and exact traceability.\n\nS0 correction (GPT supervisor verdict 2026-09-10): explicit source_version\nand rights fields — public accessibility never implies redistribution\nrights, and every claim is pinned to a source version. Both default to\nUNKNOWN/unknown; inference is forbidden.",
+  "description": "A historical statement with gate status and exact traceability.\n\nS0-R2 correction: references a durable SourceVersion identity by\n``source_version_id`` instead of free-string version/rights labels.\nRights/version facts live ONLY on the SourceVersion record (evidence\nlayer); claims and downstream layers cannot restate them.",
   "properties": {
     "claim_id": {
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
@@ -90,54 +90,9 @@
       "$ref": "#/$defs/ClaimStatus",
       "default": "metadata_only"
     },
-    "source_title": {
-      "title": "Source Title",
-      "type": "string"
-    },
-    "source_version": {
+    "source_version_id": {
       "default": "UNKNOWN",
-      "title": "Source Version",
-      "type": "string"
-    },
-    "edition": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Edition"
-    },
-    "institution": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Institution"
-    },
-    "stable_url": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Stable Url"
-    },
-    "rights": {
-      "default": "unknown",
-      "title": "Rights",
+      "title": "Source Version Id",
       "type": "string"
     },
     "locator": {
@@ -204,18 +159,6 @@
       "title": "Contradictions With",
       "type": "array"
     },
-    "checksum": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Checksum"
-    },
     "notes": {
       "default": "",
       "title": "Notes",
@@ -224,7 +167,6 @@
   },
   "required": [
     "claim_id",
-    "source_title",
     "locator"
   ],
   "title": "SourceClaim",
