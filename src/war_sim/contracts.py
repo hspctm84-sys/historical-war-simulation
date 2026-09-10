@@ -67,13 +67,21 @@ class GeoLocation(BaseModel):
 
 
 class SourceClaim(BaseModel):
-    """A historical statement with gate status and exact traceability."""
+    """A historical statement with gate status and exact traceability.
+
+    S0 correction (GPT supervisor verdict 2026-09-10): explicit source_version
+    and rights fields — public accessibility never implies redistribution
+    rights, and every claim is pinned to a source version. Both default to
+    UNKNOWN/unknown; inference is forbidden.
+    """
     claim_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
     status: ClaimStatus = ClaimStatus.METADATA_ONLY
     source_title: str
+    source_version: str = "UNKNOWN"      # edition/printing/dataset version of the source itself
     edition: Optional[str] = None
     institution: Optional[str] = None
     stable_url: Optional[str] = None
+    rights: str = "unknown"              # public_domain | cc_license:<x> | restricted | unknown
     locator: str                              # volume/chapter/page/entry
     original_passage: str = ""                # verbatim; empty until text_verified
     language: str = "lzh"

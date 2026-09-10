@@ -79,7 +79,7 @@
       "type": "object"
     }
   },
-  "description": "A historical statement with gate status and exact traceability.",
+  "description": "A historical statement with gate status and exact traceability.\n\nS0 correction (GPT supervisor verdict 2026-09-10): explicit source_version\nand rights fields — public accessibility never implies redistribution\nrights, and every claim is pinned to a source version. Both default to\nUNKNOWN/unknown; inference is forbidden.",
   "properties": {
     "claim_id": {
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
@@ -92,6 +92,11 @@
     },
     "source_title": {
       "title": "Source Title",
+      "type": "string"
+    },
+    "source_version": {
+      "default": "UNKNOWN",
+      "title": "Source Version",
       "type": "string"
     },
     "edition": {
@@ -129,6 +134,11 @@
       ],
       "default": null,
       "title": "Stable Url"
+    },
+    "rights": {
+      "default": "unknown",
+      "title": "Rights",
+      "type": "string"
     },
     "locator": {
       "title": "Locator",
