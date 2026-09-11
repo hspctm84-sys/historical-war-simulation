@@ -51,6 +51,7 @@
     },
     "rights_status": {
       "default": "unknown",
+      "pattern": "^(unknown|restricted|project_owned|public_domain_dedicated|licensed:.+)$",
       "title": "Rights Status",
       "type": "string"
     },
@@ -58,6 +59,18 @@
       "default": "UNKNOWN",
       "title": "Rights Basis",
       "type": "string"
+    },
+    "rights_dedication_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rights Dedication Ref"
     },
     "attribution_requirement": {
       "default": "UNKNOWN",

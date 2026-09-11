@@ -1,18 +1,18 @@
 [
   {
-    "version_id": "SV-SELFTEST-DOMAIN-V1",
+    "version_id": "SV-SELFTEST-PROJECT-OWNED-V1",
     "source_title": "War Sim Self-Authored Test Artifact",
     "edition": "v1",
     "publication_date": "2026-09-10",
     "locator": "data/source_cache/artifacts/selfauthentic_demo_source.txt",
     "stable_url": null,
     "raw_sha256": "COMPUTED_AT_TEST_TIME",
-    "rights_status": "public_domain",
-    "rights_basis": "authored in-repo by the executor for pipeline testing; no third-party content",
+    "rights_status": "project_owned",
+    "rights_basis": "project-internal test artifact authored by the executor inside this repository; all rights retained by the project owner",
     "attribution_requirement": "none (synthetic test artifact)",
     "verification_state": "reviewed",
     "reviewer": "dsh (author attestation, synthetic fixture)",
-    "notes": "VERIFIED-side fixture: demonstrates a complete SourceVersion identity with a real raw artifact whose hash tests recompute from disk."
+    "notes": "TRUTHFUL synthetic fixture: project-owned restricted test artifact used to exercise the SourceVersion pipeline end to end."
   },
   {
     "version_id": "SV-GORYEOSA-GWANGJONG-UNKNOWN",

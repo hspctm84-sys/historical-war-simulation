@@ -82,8 +82,11 @@ class SourceVersion(BaseModel):
     locator: str = ""                      # volume/chapter/page/entry for this version
     stable_url: Optional[str] = None
     raw_sha256: Optional[str] = None       # sha256 of the raw artifact; None => UNKNOWN
-    rights_status: str = "unknown"         # public_domain | cc_license:<x> | restricted | unknown
+    rights_status: str = Field(
+        default="unknown",
+        pattern="^(unknown|restricted|project_owned|public_domain_dedicated|licensed:.+)$")
     rights_basis: str = "UNKNOWN"          # where the rights determination came from
+    rights_dedication_ref: Optional[str] = None  # REQUIRED for public_domain_dedicated
     attribution_requirement: str = "UNKNOWN"
     verification_state: str = Field(default="unverified",
                                     pattern="^(unverified|passage_checked|reviewed)$")
@@ -91,10 +94,16 @@ class SourceVersion(BaseModel):
     notes: str = ""
 
     @model_validator(mode="after")
-    def validate_rights_basis(self) -> "SourceVersion":
-        # S0-R2: a rights determination without a basis is an inference —
-        # forbidden at schema level (public accessibility != redistribution right).
-        if self.rights_status != "unknown" and self.rights_basis == "UNKNOWN":
+    def validate_rights(self) -> "SourceVersion":
+        # S0-R2B (GPT verdict 2026-09-10): authorship alone is NOT public domain.
+        # A public-domain claim requires an explicit durable dedication reference;
+        # any non-unknown rights status requires a stated basis. No inference.
+        if self.rights_status == "public_domain_dedicated":
+            if not self.rights_dedication_ref:
+                raise ValueError(
+                    "public_domain_dedicated requires rights_dedication_ref "
+                    "(durable dedication locator, e.g. in-repo path or URL)")
+        elif self.rights_status != "unknown" and self.rights_basis == "UNKNOWN":
             raise ValueError("rights_status requires an explicit rights_basis (no inference)")
         return self
 
