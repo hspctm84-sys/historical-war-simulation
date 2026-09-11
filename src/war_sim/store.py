@@ -176,7 +176,7 @@ class RunManifestStore:
                     "use a new run_id or reconcile explicitly")
             return path  # identical no-op
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
+        path.write_bytes((content + "\n").encode("utf-8"))
         return path
 
     def get(self, run_id: str) -> Optional[RunManifest]:
@@ -186,14 +186,198 @@ class RunManifestStore:
         return RunManifest(**json.loads(path.read_text(encoding="utf-8")))
 
     def verify_digests(self, run_id: str, event_stream_bytes: bytes,
-                       final_state_bytes: bytes) -> Dict[str, bool]:
+                       final_state_bytes: bytes,
+                       snapshots_bytes: Optional[bytes] = None,
+                       scenario_bytes: Optional[bytes] = None) -> Dict[str, bool]:
         m = self.get(run_id)
         if m is None:
             raise KeyError(run_id)
-        return {
+        res = {
             "event_stream_ok": sha256_bytes(event_stream_bytes) == m.event_stream_sha256,
             "final_state_ok": sha256_bytes(final_state_bytes) == m.final_state_sha256,
         }
+        if snapshots_bytes is not None and m.snapshots_sha256 is not None:
+            res["snapshots_ok"] = sha256_bytes(snapshots_bytes) == m.snapshots_sha256
+        if scenario_bytes is not None:
+            res["scenario_ok"] = sha256_bytes(scenario_bytes) == m.scenario_hash
+        return res
+
+    def save_run(
+        self,
+        run_id: str,
+        scenario_data: Dict[str, Any],
+        events_data: List[Dict[str, Any]],
+        final_units_data: List[Dict[str, Any]],
+        snapshots_data: Optional[List[Dict[str, Any]]] = None,
+        map_version: str = "synthetic-grid-v1",
+        model_version: str = "0.2.0",
+        rules_version: str = SCHEMA_CONTRACT_VERSION,
+        command_log: Optional[List[Any]] = None,
+        stochastic_policy: str = "deterministic",
+        parent_run_id: Optional[str] = None,
+        fork_at_step: Optional[int] = None,
+    ) -> tuple[RunManifest, Path]:
+        """Save a complete run state and its content-addressed manifest."""
+        run_dir = self.root / run_id
+        run_dir.mkdir(parents=True, exist_ok=True)
+
+        ev_bytes = json.dumps(events_data, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n"
+        st_bytes = json.dumps(final_units_data, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n"
+        sc_bytes = json.dumps(scenario_data, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n"
+        sn_bytes = (json.dumps(snapshots_data, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n") if snapshots_data is not None else None
+
+        (run_dir / "events.json").write_bytes(ev_bytes)
+        (run_dir / "final_state.json").write_bytes(st_bytes)
+        (run_dir / "scenario.json").write_bytes(sc_bytes)
+        if sn_bytes is not None:
+            (run_dir / "snapshots.json").write_bytes(sn_bytes)
+
+        manifest = RunManifest(
+            run_id=run_id,
+            scenario_hash=sha256_bytes(sc_bytes),
+            map_version=map_version,
+            model_version=model_version,
+            rules_version=rules_version,
+            parent_run_id=parent_run_id,
+            fork_at_step=fork_at_step,
+            command_log=command_log or [],
+            stochastic_policy=stochastic_policy,
+            event_stream_sha256=sha256_bytes(ev_bytes),
+            final_state_sha256=sha256_bytes(st_bytes),
+            snapshots_sha256=sha256_bytes(sn_bytes) if sn_bytes is not None else None,
+        )
+        manifest_path = self.put(manifest)
+        return manifest, manifest_path
+
+    def migrate_legacy_run(self, legacy_file: str | Path) -> tuple[RunManifest, Path]:
+        """Additive migration: preserve legacy files byte-for-byte; produce canonical RunManifest."""
+        p = Path(legacy_file)
+        if not p.exists():
+            raise FileNotFoundError(f"Legacy run file not found: {p}")
+        raw = json.loads(p.read_text(encoding="utf-8-sig"))
+        run_id = raw.get("run_id") or p.stem
+        scenario = raw.get("scenario", {})
+        events = raw.get("events", [])
+        final_units = raw.get("final_units", [])
+        snapshots = raw.get("unit_snapshots")
+
+        grid = scenario.get("grid") if isinstance(scenario, dict) else None
+        map_version = grid.get("map_version", "legacy-grid-v0") if isinstance(grid, dict) else "legacy-unversioned"
+        seed = scenario.get("seed", 42) if isinstance(scenario, dict) else 42
+        stochastic_policy = f"seeded:{seed}"
+
+        return self.save_run(
+            run_id=run_id,
+            scenario_data=scenario,
+            events_data=events,
+            final_units_data=final_units,
+            snapshots_data=snapshots,
+            map_version=map_version,
+            model_version="legacy-v0.1-migrated",
+            rules_version=SCHEMA_CONTRACT_VERSION,
+            stochastic_policy=stochastic_policy,
+        )
+
+    def verify_run(self, run_id: str, fail_closed: bool = True) -> Dict[str, bool]:
+        """Tamper detection: verifies component files on disk against sealed manifest."""
+        run_dir = self.root / run_id
+        manifest_path = self._path(run_id)
+        if not manifest_path.exists():
+            if fail_closed:
+                raise ValueError(f"Run {run_id}: manifest missing at {manifest_path}")
+            return {"manifest_ok": False, "all_ok": False}
+        m = self.get(run_id)
+        if m is None:
+            if fail_closed:
+                raise ValueError(f"Run {run_id}: failed to parse manifest")
+            return {"manifest_ok": False, "all_ok": False}
+
+        ev_path = run_dir / "events.json"
+        st_path = run_dir / "final_state.json"
+        sc_path = run_dir / "scenario.json"
+        sn_path = run_dir / "snapshots.json"
+
+        if not (ev_path.exists() and st_path.exists() and sc_path.exists()):
+            if fail_closed:
+                raise ValueError(f"Run {run_id}: missing required component files")
+            return {"components_exist": False, "all_ok": False}
+
+        ev_ok = sha256_bytes(ev_path.read_bytes()) == m.event_stream_sha256
+        st_ok = sha256_bytes(st_path.read_bytes()) == m.final_state_sha256
+        sc_ok = sha256_bytes(sc_path.read_bytes()) == m.scenario_hash
+        sn_ok = True
+        if m.snapshots_sha256 is not None:
+            if not sn_path.exists():
+                sn_ok = False
+            else:
+                sn_ok = sha256_bytes(sn_path.read_bytes()) == m.snapshots_sha256
+
+        all_ok = ev_ok and st_ok and sc_ok and sn_ok
+        if fail_closed and not all_ok:
+            raise ValueError(
+                f"Run {run_id} tamper detected! ev={ev_ok}, st={st_ok}, sc={sc_ok}, sn={sn_ok}")
+        return {
+            "event_stream_ok": ev_ok,
+            "final_state_ok": st_ok,
+            "scenario_ok": sc_ok,
+            "snapshots_ok": sn_ok,
+            "all_ok": all_ok,
+        }
+
+    def export_package(self, run_id: str) -> Dict[str, Any]:
+        """Lossless export of a run and its complete-state identity."""
+        run_dir = self.root / run_id
+        m = self.get(run_id)
+        if m is None:
+            raise KeyError(run_id)
+        pkg = {
+            "package_version": "s1.run_package.v1",
+            "manifest": m.model_dump(),
+            "scenario": json.loads((run_dir / "scenario.json").read_text(encoding="utf-8")),
+            "events": json.loads((run_dir / "events.json").read_text(encoding="utf-8")),
+            "final_state": json.loads((run_dir / "final_state.json").read_text(encoding="utf-8")),
+        }
+        sn_path = run_dir / "snapshots.json"
+        if sn_path.exists():
+            pkg["snapshots"] = json.loads(sn_path.read_text(encoding="utf-8"))
+        return pkg
+
+    def import_package(self, package: Dict[str, Any]) -> tuple[RunManifest, Path]:
+        """Import a run package with fail-closed digest verification before saving."""
+        manifest_raw = package.get("manifest")
+        if not manifest_raw:
+            raise ValueError("Import package missing manifest")
+        manifest = RunManifest(**manifest_raw)
+
+        sc_bytes = json.dumps(package["scenario"], indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n"
+        ev_bytes = json.dumps(package["events"], indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n"
+        st_bytes = json.dumps(package["final_state"], indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n"
+        sn_bytes = (json.dumps(package["snapshots"], indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n") if package.get("snapshots") is not None else None
+
+        if sha256_bytes(sc_bytes) != manifest.scenario_hash:
+            raise ValueError("Package scenario digest mismatch (tamper detected)")
+        if sha256_bytes(ev_bytes) != manifest.event_stream_sha256:
+            raise ValueError("Package event stream digest mismatch (tamper detected)")
+        if sha256_bytes(st_bytes) != manifest.final_state_sha256:
+            raise ValueError("Package final state digest mismatch (tamper detected)")
+        if manifest.snapshots_sha256 is not None:
+            if sn_bytes is None or sha256_bytes(sn_bytes) != manifest.snapshots_sha256:
+                raise ValueError("Package snapshots digest mismatch (tamper detected)")
+
+        return self.save_run(
+            run_id=manifest.run_id,
+            scenario_data=package["scenario"],
+            events_data=package["events"],
+            final_units_data=package["final_state"],
+            snapshots_data=package.get("snapshots"),
+            map_version=manifest.map_version,
+            model_version=manifest.model_version,
+            rules_version=manifest.rules_version,
+            command_log=manifest.command_log,
+            stochastic_policy=manifest.stochastic_policy,
+            parent_run_id=manifest.parent_run_id,
+            fork_at_step=manifest.fork_at_step,
+        )
 
 
 def manifest_from_run(run_id: str, scenario_hash: str, map_version: str,
@@ -211,3 +395,40 @@ def manifest_from_run(run_id: str, scenario_hash: str, map_version: str,
         final_state_sha256=sha256_bytes(final_state_bytes),
         **extra,
     )
+
+
+def trace_scenario_sources(
+    scenario_claims_used: List[str],
+    claim_store: SourceClaimStore,
+    version_store: SourceVersionStore,
+) -> List[Dict[str, Any]]:
+    """Trace scenario claim IDs through exact SourceClaim -> SourceVersion -> locator.
+
+    Preserves UNKNOWN when source data is unresolved; does not infer rights
+    or editions from public accessibility.
+    """
+    traces = []
+    for cid in scenario_claims_used:
+        claim = claim_store.latest(cid)
+        if claim is None:
+            traces.append({
+                "claim_id": cid,
+                "status": "unregistered",
+                "source_version_id": "UNKNOWN",
+                "locator": "UNKNOWN",
+                "rights_status": "unknown",
+                "resolved": False,
+            })
+            continue
+        sv = version_store.resolve_claim(claim)
+        traces.append({
+            "claim_id": cid,
+            "status": claim.status.value,
+            "source_version_id": claim.source_version_id,
+            "locator": claim.locator,
+            "original_passage": claim.original_passage or "UNKNOWN",
+            "rights_status": sv.rights_status if sv else "unknown",
+            "rights_basis": sv.rights_basis if sv else "UNKNOWN",
+            "resolved": sv is not None,
+        })
+    return traces

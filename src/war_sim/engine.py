@@ -507,3 +507,27 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
         run_hash=r_hash,
         unit_snapshots=snapshots,
     )
+
+
+def run_scenario_and_store(
+    scenario: SimulationScenario,
+    store_root: str | Path = "runs/contracts",
+) -> Tuple[SimulationRunResult, Any, Path]:
+    """Execute simulation engine and persist complete state into immutable RunManifestStore (S1)."""
+    result = run_scenario(scenario)
+    from war_sim.store import RunManifestStore
+    store = RunManifestStore(store_root)
+    grid = scenario.grid or {}
+    map_ver = grid.get("map_version", "synthetic-grid-v1") if grid else "synthetic-grid-v1"
+    manifest, manifest_path = store.save_run(
+        run_id=result.run_id,
+        scenario_data=scenario.model_dump(),
+        events_data=[e.model_dump() for e in result.events],
+        final_units_data=[u.model_dump() for u in result.final_units],
+        snapshots_data=[s.model_dump() for s in result.unit_snapshots],
+        map_version=map_ver,
+        model_version="0.2.0",
+        stochastic_policy=f"seeded:{scenario.seed}",
+    )
+    return result, manifest, manifest_path
+

@@ -10,11 +10,13 @@ from pydantic import ValidationError
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
-from war_sim.contracts import ClaimStatus, SourceClaim
+from war_sim.contracts import ClaimStatus, SourceClaim, SourceVersion
 from war_sim.store import (
     RunManifestStore,
     SourceClaimStore,
+    SourceVersionStore,
     manifest_from_run,
+    trace_scenario_sources,
 )
 
 
@@ -102,3 +104,153 @@ class TestRunManifestStore:
         assert ok == {"event_stream_ok": True, "final_state_ok": True}
         tampered = st.verify_digests("RUN-t1", b"TAMPERED", b"final")
         assert tampered["event_stream_ok"] is False and tampered["final_state_ok"] is True
+
+    def test_save_run_and_verify_run_tamper_detection(self, tmp_path):
+        st = RunManifestStore(tmp_path)
+        sc = {"scenario_id": "SCN-TEST", "max_steps": 2, "seed": 42}
+        ev = [{"step": 1, "event_type": "move"}, {"step": 2, "event_type": "combat"}]
+        fu = [{"unit_id": "U1", "personnel_scenario": 100}]
+        sn = [{"step": 1, "units": fu}]
+
+        manifest, path = st.save_run(
+            run_id="RUN-TEST-001",
+            scenario_data=sc,
+            events_data=ev,
+            final_units_data=fu,
+            snapshots_data=sn,
+            map_version="synthetic-grid-v1",
+        )
+        assert path.exists()
+        assert st.verify_run("RUN-TEST-001")["all_ok"] is True
+
+        # Tamper 1: modify events.json
+        run_dir = tmp_path / "RUN-TEST-001"
+        ev_file = run_dir / "events.json"
+        ev_file.write_bytes(b"[{\"tampered\": true}]\n")
+        with pytest.raises(ValueError, match="tamper detected"):
+            st.verify_run("RUN-TEST-001", fail_closed=True)
+        res = st.verify_run("RUN-TEST-001", fail_closed=False)
+        assert res["event_stream_ok"] is False
+        assert res["all_ok"] is False
+
+    def test_migrate_legacy_run_additive(self, tmp_path):
+        legacy_file = Path("runs/verified/RUN-SCN-GUJU-1019-BASE-a102422c98e9.json")
+        assert legacy_file.exists()
+        legacy_orig_bytes = legacy_file.read_bytes()
+
+        st = RunManifestStore(tmp_path)
+        manifest, path = st.migrate_legacy_run(legacy_file)
+
+        # 1. Additive check: original legacy file MUST NOT be touched
+        assert legacy_file.read_bytes() == legacy_orig_bytes
+
+        # 2. Manifest check
+        assert manifest.run_id == "RUN-SCN-GUJU-1019-BASE-a102422c98e9"
+        assert path.exists()
+        assert st.verify_run(manifest.run_id)["all_ok"] is True
+
+    def test_export_import_package_roundtrip(self, tmp_path):
+        st = RunManifestStore(tmp_path)
+        sc = {"scenario_id": "SCN-PKG", "max_steps": 1, "seed": 7}
+        ev = [{"step": 1, "event_type": "march"}]
+        fu = [{"unit_id": "U1", "personnel_scenario": 500}]
+        st.save_run(
+            run_id="RUN-PKG-001",
+            scenario_data=sc,
+            events_data=ev,
+            final_units_data=fu,
+            map_version="synthetic-v1",
+        )
+
+        pkg = st.export_package("RUN-PKG-001")
+        assert pkg["package_version"] == "s1.run_package.v1"
+        assert pkg["manifest"]["run_id"] == "RUN-PKG-001"
+
+        # Import into fresh store
+        target_store = RunManifestStore(tmp_path / "imported_contracts")
+        m2, p2 = target_store.import_package(pkg)
+        assert m2.run_id == "RUN-PKG-001"
+        assert target_store.verify_run("RUN-PKG-001")["all_ok"] is True
+
+        # Tampered package import MUST fail closed
+        tampered_pkg = dict(pkg)
+        tampered_pkg["events"] = [{"tampered": True}]
+        with pytest.raises(ValueError, match="mismatch.*tamper detected"):
+            target_store.import_package(tampered_pkg)
+
+
+class TestSourceVersionStoreAndTrace:
+    def test_source_version_identity_and_coexistence(self, tmp_path):
+        st = SourceVersionStore(tmp_path)
+        sv1 = SourceVersion(
+            version_id="SV-GORYEOSA-GWANGJONG-1",
+            source_title="고려사",
+            edition="1451 정인지 본",
+            rights_status="project_owned",
+            rights_basis="synthetic benchmark data authored for project",
+        )
+        vid1 = st.put(sv1)
+        assert vid1 == "SV-GORYEOSA-GWANGJONG-1"
+
+        # Identical put is a no-op
+        assert st.put(sv1) == "SV-GORYEOSA-GWANGJONG-1"
+
+        # Conflicting content under SAME version_id is rejected (immutable)
+        sv1_changed = SourceVersion(
+            version_id="SV-GORYEOSA-GWANGJONG-1",
+            source_title="고려사",
+            edition="1909 조선고서간행회 본",
+            rights_status="project_owned",
+            rights_basis="synthetic benchmark data authored for project",
+        )
+        with pytest.raises(ValueError, match="identity conflict - immutable"):
+            st.put(sv1_changed)
+
+        # Conflicting editions coexist cleanly under DISTINCT version_ids
+        sv2 = SourceVersion(
+            version_id="SV-GORYEOSA-GWANGJONG-2",
+            source_title="고려사",
+            edition="1909 조선고서간행회 본",
+            rights_status="project_owned",
+            rights_basis="synthetic benchmark data authored for project",
+        )
+        vid2 = st.put(sv2)
+        assert vid2 == "SV-GORYEOSA-GWANGJONG-2"
+        all_editions = st.all_for_title("고려사")
+        assert len(all_editions) == 2
+
+    def test_trace_scenario_sources_preserves_unknown(self, tmp_path):
+        v_store = SourceVersionStore(tmp_path)
+        c_store = SourceClaimStore(tmp_path)
+
+        sv = SourceVersion(
+            version_id="SV-GORYEOSA-001",
+            source_title="고려사절요",
+            edition="UNKNOWN",
+            rights_status="unknown",
+        )
+        v_store.put(sv)
+
+        claim1 = SourceClaim(
+            claim_id="C-GUJU-01",
+            status="reviewed_claim",
+            source_version_id="SV-GORYEOSA-001",
+            locator="권12 현종 10년 2월",
+            original_passage="강감찬 등 거란군 대파",
+        )
+        c_store.append(claim1)
+
+        traces = trace_scenario_sources(["C-GUJU-01", "C-UNREGISTERED"], c_store, v_store)
+        assert len(traces) == 2
+
+        t1 = traces[0]
+        assert t1["claim_id"] == "C-GUJU-01"
+        assert t1["rights_status"] == "unknown"
+        assert t1["resolved"] is True
+
+        t2 = traces[1]
+        assert t2["claim_id"] == "C-UNREGISTERED"
+        assert t2["status"] == "unregistered"
+        assert t2["source_version_id"] == "UNKNOWN"
+        assert t2["resolved"] is False
+

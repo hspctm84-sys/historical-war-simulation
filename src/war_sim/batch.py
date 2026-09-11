@@ -173,6 +173,24 @@ def measure_batch(
             run_payload["scenario"] = scenario.model_dump()
             _save_run_payload(run_payload, run_path)
 
+            try:
+                from war_sim.store import RunManifestStore
+                contract_store = RunManifestStore(runs_dir / "contracts")
+                grid = scenario.grid or {}
+                map_ver = grid.get("map_version", "synthetic-grid-v1") if grid else "synthetic-grid-v1"
+                contract_store.save_run(
+                    run_id=result1.run_id,
+                    scenario_data=scenario.model_dump(),
+                    events_data=[e.model_dump() for e in result1.events],
+                    final_units_data=[u.model_dump() for u in result1.final_units],
+                    snapshots_data=[s.model_dump() for s in result1.unit_snapshots],
+                    map_version=map_ver,
+                    model_version="0.2.0",
+                    stochastic_policy=f"seeded:{scenario.seed}",
+                )
+            except Exception:
+                pass
+
             # Rule fire count from events
             rule_fire_count = sum(1 for e in result1.events if e.event_type == "rule_triggered")
 

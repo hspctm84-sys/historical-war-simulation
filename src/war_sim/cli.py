@@ -204,6 +204,24 @@ def cmd_run(args: argparse.Namespace) -> int:
     run_payload["scenario"] = scenario.model_dump()
     _save_run_payload(run_payload, run_file)
 
+    try:
+        from war_sim.store import RunManifestStore
+        contract_store = RunManifestStore(run_dir / "contracts")
+        grid = scenario.grid or {}
+        map_ver = grid.get("map_version", "synthetic-grid-v1") if grid else "synthetic-grid-v1"
+        contract_store.save_run(
+            run_id=result.run_id,
+            scenario_data=scenario.model_dump(),
+            events_data=[e.model_dump() for e in result.events],
+            final_units_data=[u.model_dump() for u in result.final_units],
+            snapshots_data=[s.model_dump() for s in result.unit_snapshots],
+            map_version=map_ver,
+            model_version=__version__,
+            stochastic_policy=f"seeded:{scenario.seed}",
+        )
+    except Exception as exc:
+        print(f"WARNING: failed to store canonical contract manifest: {exc}", file=sys.stderr)
+
     print(f"RUN COMPLETE: {result.run_id}")
     print(f"  scenario: {result.scenario_id}")
     print(f"  steps: {result.completed_steps}")
