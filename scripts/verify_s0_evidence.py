@@ -47,10 +47,17 @@ def _git_bytes(repo: Path, commit: str, rel: str) -> bytes:
 def verify(manifest_path: Path | None = None, repo_root: Path = REPO,
            commit: str | None = None) -> list[str]:
     """Return list of failures (empty = bound)."""
-    mp = manifest_path or (repo_root / SCHEMA_DIR / "manifest.json")
-    if not mp.exists():
-        return [f"manifest missing: {mp}"]
-    manifest = json.loads(mp.read_text(encoding="utf-8"))
+    if commit and manifest_path is None:
+        proc = subprocess.run(["git", "-C", str(repo_root), "show", f"{commit}:{SCHEMA_DIR}/manifest.json"],
+                              capture_output=True)
+        if proc.returncode != 0:
+            return [f"manifest missing @ commit {commit}"]
+        manifest = json.loads(proc.stdout.decode("utf-8"))
+    else:
+        mp = manifest_path or (repo_root / SCHEMA_DIR / "manifest.json")
+        if not mp.exists():
+            return [f"manifest missing: {mp}"]
+        manifest = json.loads(mp.read_text(encoding="utf-8"))
     blobs = manifest.get("blobs", {})
     failures: list[str] = []
 
@@ -78,12 +85,21 @@ def verify(manifest_path: Path | None = None, repo_root: Path = REPO,
             failures.append(f"blob mismatch (tamper/stale): {rel}"
                             + (f" @ commit {commit}" if commit else ""))
 
-    # extra governed files on disk not covered by the manifest
-    if not commit:  # extra files are a worktree concept
+    # extra governed files not covered by the manifest
+    if not commit:
         on_disk = {rel for rel in GOVERNED_FILES if (repo_root / rel).exists()}
         on_disk |= {f"{SCHEMA_DIR}/{p.name}" for p in (repo_root / SCHEMA_DIR).glob("*.schema.json")}
         for rel in sorted(on_disk - set(blobs)):
             failures.append(f"untracked governed file (extra): {rel}")
+    else:
+        proc = subprocess.run(["git", "-C", str(repo_root), "ls-tree", "-r", "--name-only", commit],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if proc.returncode == 0:
+            in_commit = set(proc.stdout.splitlines())
+            gov_in_commit = {rel for rel in GOVERNED_FILES if rel in in_commit}
+            gov_in_commit |= {rel for rel in in_commit if rel.startswith(f"{SCHEMA_DIR}/") and rel.endswith(".schema.json")}
+            for rel in sorted(gov_in_commit - set(blobs)):
+                failures.append(f"untracked governed file (extra) @ commit {commit}: {rel}")
     return failures
 
 

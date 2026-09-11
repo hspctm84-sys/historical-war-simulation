@@ -63,8 +63,14 @@ def git(*args: str) -> str:
                           text=True, encoding="utf-8", errors="replace").stdout.strip()
 
 
+def governed_content_tree_sha256(blobs: dict) -> str:
+    canonical = json.dumps(blobs, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def build_manifest() -> dict:
     export_json_schemas(REPO / SCHEMA_DIR)
+    blobs = governed_blob_map()
     return {
         "evidence_kind": "s0_governed_blobs",
         "contract_version": SCHEMA_CONTRACT_VERSION,
@@ -73,7 +79,8 @@ def build_manifest() -> dict:
                       "proves blob equality between them (no self-reference)"),
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "measured_tree": git("rev-parse", "HEAD^{tree}"),
-        "blobs": governed_blob_map(),
+        "governed_content_tree_sha256": governed_content_tree_sha256(blobs),
+        "blobs": blobs,
     }
 
 

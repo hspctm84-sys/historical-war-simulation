@@ -65,3 +65,24 @@ class TestEvidenceVerifier:
     def test_manifest_seals_current_repo_state(self):
         m = build_manifest()
         assert m["blobs"] == governed_blob_map()
+
+    def test_tampered_content_tree_sha256_fails(self, tmp_path):
+        m = build_manifest()
+        m["governed_content_tree_sha256"] = "0" * 64
+        failures = verify(_write_manifest(tmp_path, m))
+        assert any("governed_content_tree_sha256 mismatch" in f for f in failures)
+
+    def test_missing_content_tree_sha256_fails(self, tmp_path):
+        m = build_manifest()
+        m.pop("governed_content_tree_sha256", None)
+        failures = verify(_write_manifest(tmp_path, m))
+        assert any("governed_content_tree_sha256 mismatch" in f for f in failures)
+
+    def test_commit_mode_fails_on_predecessor_commit(self):
+        # Predecessor commit f118df2 had different governed files/hashes
+        failures = verify(commit="f118df2")
+        assert len(failures) > 0
+
+    def test_commit_mode_fails_on_invalid_commit(self):
+        failures = verify(commit="0000000000000000000000000000000000000000")
+        assert any("manifest missing" in f or "missing governed file" in f for f in failures)

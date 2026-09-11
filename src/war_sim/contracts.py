@@ -103,7 +103,7 @@ class SourceVersion(BaseModel):
                 raise ValueError(
                     "public_domain_dedicated requires rights_dedication_ref "
                     "(durable dedication locator, e.g. in-repo path or URL)")
-        elif self.rights_status != "unknown" and self.rights_basis == "UNKNOWN":
+        if self.rights_status != "unknown" and self.rights_basis == "UNKNOWN":
             raise ValueError("rights_status requires an explicit rights_basis (no inference)")
         return self
 

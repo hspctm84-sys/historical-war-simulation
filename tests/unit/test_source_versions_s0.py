@@ -26,13 +26,13 @@ def _fixture(name: str) -> SourceVersion:
 
 class TestSourceVersionIdentity:
     def test_verified_fixture_has_complete_identity(self):
-        sv = _fixture("SV-SELFTEST-DOMAIN-V1")
+        sv = _fixture("SV-SELFTEST-PROJECT-OWNED-V1")
         artifact = REPO / sv.locator
         assert artifact.exists()
-        # raw hash recomputes from the real artifact (public-domain, self-authored)
+        # raw hash recomputes from the real artifact (project-owned, self-authored)
         sv = sv.model_copy(update={"raw_sha256": hashlib.sha256(artifact.read_bytes()).hexdigest()})
         assert sv.verification_state == "reviewed"
-        assert sv.rights_status == "public_domain"
+        assert sv.rights_status == "project_owned"
         assert sv.rights_basis != "UNKNOWN"
 
     def test_unresolved_fixture_keeps_unknown(self):
@@ -51,7 +51,29 @@ class TestSourceVersionIdentity:
 
     def test_rights_without_basis_rejected(self):
         base = _fixture("SV-GORYEOSA-GWANGJONG-UNKNOWN").model_dump()
-        base["rights_status"] = "public_domain"   # basis still UNKNOWN
+        base["rights_status"] = "restricted"   # basis still UNKNOWN
+        with pytest.raises(ValidationError, match="rights_basis"):
+            SourceVersion(**base)
+
+    def test_naked_public_domain_rejected(self):
+        base = _fixture("SV-GORYEOSA-GWANGJONG-UNKNOWN").model_dump()
+        base["rights_status"] = "public_domain"
+        with pytest.raises(ValidationError):
+            SourceVersion(**base)
+
+    def test_public_domain_dedicated_requires_ref(self):
+        base = _fixture("SV-GORYEOSA-GWANGJONG-UNKNOWN").model_dump()
+        base["rights_status"] = "public_domain_dedicated"
+        base["rights_basis"] = "author dedication in repo"
+        base["rights_dedication_ref"] = None
+        with pytest.raises(ValidationError, match="rights_dedication_ref"):
+            SourceVersion(**base)
+
+    def test_public_domain_dedicated_requires_basis(self):
+        base = _fixture("SV-GORYEOSA-GWANGJONG-UNKNOWN").model_dump()
+        base["rights_status"] = "public_domain_dedicated"
+        base["rights_dedication_ref"] = "docs/DEDICATION.txt"
+        base["rights_basis"] = "UNKNOWN"
         with pytest.raises(ValidationError, match="rights_basis"):
             SourceVersion(**base)
 
