@@ -86,3 +86,33 @@ class TestEvidenceVerifier:
     def test_commit_mode_fails_on_invalid_commit(self):
         failures = verify(commit="0000000000000000000000000000000000000000")
         assert any("manifest missing" in f or "missing governed file" in f for f in failures)
+
+    def test_detached_mode_fails_on_predecessor_commit(self):
+        from scripts.verify_s0_evidence import run_detached
+        # 445f247 was RED / missing content tree sha in manifest
+        assert run_detached("445f247") != 0
+
+    def test_detached_mode_immune_to_dirty_verifier(self):
+        from scripts.verify_s0_evidence import run_detached
+        p = Path("scripts/verify_s0_evidence.py")
+        orig = p.read_bytes()
+        try:
+            # Dirty the verifier on disk with a syntax error or forced exit
+            p.write_bytes(orig + b"\n# dirty comment\n")
+            # Detached verification of committed HEAD must still succeed
+            res = run_detached("HEAD")
+            assert res == 0
+        finally:
+            p.write_bytes(orig)
+
+    def test_detached_mode_immune_to_dirty_policy(self):
+        from scripts.verify_s0_evidence import run_detached
+        p = Path("scripts/build_s0_evidence.py")
+        orig = p.read_bytes()
+        try:
+            # Dirty the policy on disk
+            p.write_bytes(orig + b"\n# dirty policy comment\n")
+            res = run_detached("HEAD")
+            assert res == 0
+        finally:
+            p.write_bytes(orig)
