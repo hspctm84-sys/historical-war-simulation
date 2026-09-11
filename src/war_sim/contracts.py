@@ -231,8 +231,8 @@ def export_json_schemas(out_dir: str | Path) -> List[Path]:
     written = []
     for name, model in ALL_CONTRACT_MODELS.items():
         path = out / f"{name}.schema.json"
-        path.write_text(json.dumps(model.model_json_schema(), indent=2, ensure_ascii=False),
-                        encoding="utf-8")
+        content = json.dumps(model.model_json_schema(), indent=2, ensure_ascii=False) + "\n"
+        path.write_bytes(content.encode("utf-8"))
         written.append(path)
-    (out / "contract_version.txt").write_text(SCHEMA_CONTRACT_VERSION + "\n", encoding="utf-8")
+    (out / "contract_version.txt").write_bytes((SCHEMA_CONTRACT_VERSION + "\n").encode("utf-8"))
     return written

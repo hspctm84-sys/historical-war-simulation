@@ -88,7 +88,8 @@ def main() -> int:
     manifest = build_manifest()
     out = REPO / SCHEMA_DIR / "manifest.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    content = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+    out.write_bytes(content.encode("utf-8"))
     print(f"manifest: {len(manifest['blobs'])} governed blobs, measured_tree={manifest['measured_tree'][:12]}")
     return 0
 
