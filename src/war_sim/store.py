@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -217,22 +219,13 @@ class RunManifestStore:
         parent_run_id: Optional[str] = None,
         fork_at_step: Optional[int] = None,
     ) -> tuple[RunManifest, Path]:
-        """Save a complete run state and its content-addressed manifest."""
-        run_dir = self.root / run_id
-        run_dir.mkdir(parents=True, exist_ok=True)
-
+        """Save a complete run state with atomic fail-before-mutation semantics (S1-R4)."""
         ev_bytes = json.dumps(events_data, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n"
         st_bytes = json.dumps(final_units_data, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n"
         sc_bytes = json.dumps(scenario_data, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n"
         sn_bytes = (json.dumps(snapshots_data, indent=2, sort_keys=True, ensure_ascii=False).encode("utf-8") + b"\n") if snapshots_data is not None else None
 
-        (run_dir / "events.json").write_bytes(ev_bytes)
-        (run_dir / "final_state.json").write_bytes(st_bytes)
-        (run_dir / "scenario.json").write_bytes(sc_bytes)
-        if sn_bytes is not None:
-            (run_dir / "snapshots.json").write_bytes(sn_bytes)
-
-        manifest = RunManifest(
+        candidate_manifest = RunManifest(
             run_id=run_id,
             scenario_hash=sha256_bytes(sc_bytes),
             map_version=map_version,
@@ -246,8 +239,44 @@ class RunManifestStore:
             final_state_sha256=sha256_bytes(st_bytes),
             snapshots_sha256=sha256_bytes(sn_bytes) if sn_bytes is not None else None,
         )
-        manifest_path = self.put(manifest)
-        return manifest, manifest_path
+
+        run_dir = self.root / run_id
+        manifest_path = self._path(run_id)
+
+        # 1. Fail-before-mutation: validate collision against existing manifest before modifying any file
+        if manifest_path.exists():
+            existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if existing != candidate_manifest.model_dump():
+                raise ValueError(
+                    f"manifest identity collision at {manifest_path}: existing content differs; "
+                    "use a new run_id or reconcile explicitly")
+            # Identical candidate -> strict no-op, existing component + manifest bytes unchanged
+            return candidate_manifest, manifest_path
+
+        # 2. Stage complete component set in an ephemeral directory
+        staging_dir = self.root / f".staging_{run_id}_{uuid.uuid4().hex[:8]}"
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            (staging_dir / "events.json").write_bytes(ev_bytes)
+            (staging_dir / "final_state.json").write_bytes(st_bytes)
+            (staging_dir / "scenario.json").write_bytes(sc_bytes)
+            if sn_bytes is not None:
+                (staging_dir / "snapshots.json").write_bytes(sn_bytes)
+
+            content = json.dumps(candidate_manifest.model_dump(), indent=2, ensure_ascii=False) + "\n"
+            (staging_dir / "manifest.json").write_bytes(content.encode("utf-8"))
+
+            # 3. Atomic publication
+            if run_dir.exists():
+                shutil.rmtree(staging_dir, ignore_errors=True)
+                raise ValueError(f"Run directory {run_dir} already exists without valid manifest")
+            staging_dir.rename(run_dir)
+        except Exception:
+            if staging_dir.exists():
+                shutil.rmtree(staging_dir, ignore_errors=True)
+            raise
+
+        return candidate_manifest, manifest_path
 
     def migrate_legacy_run(self, legacy_file: str | Path) -> tuple[RunManifest, Path]:
         """Additive migration: preserve legacy files byte-for-byte; produce canonical RunManifest."""

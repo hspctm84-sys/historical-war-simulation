@@ -16,6 +16,7 @@ from war_sim.store import (
     SourceClaimStore,
     SourceVersionStore,
     manifest_from_run,
+    sha256_bytes,
     trace_scenario_sources,
 )
 
@@ -229,6 +230,125 @@ class TestRunManifestStore:
         post_legacy_sha256 = hashlib.sha256(post_legacy_bytes).hexdigest()
         assert pre_legacy_sha256 == post_legacy_sha256
         assert pre_legacy_bytes == post_legacy_bytes
+
+    def test_save_run_fail_before_mutation_on_conflict(self, tmp_path):
+        """S1-R4: conflicting save_run must fail before mutating any existing component files."""
+        st = RunManifestStore(tmp_path)
+        sc = {"scenario_id": "SCN-R4", "max_steps": 2, "seed": 42}
+        ev = [{"step": 1, "event_type": "move"}]
+        fu = [{"unit_id": "U1", "personnel_scenario": 100}]
+
+        manifest, path = st.save_run(
+            run_id="RUN-R4-001",
+            scenario_data=sc,
+            events_data=ev,
+            final_units_data=fu,
+        )
+        assert path.exists()
+
+        # Capture original hashes of all files in run directory
+        run_dir = tmp_path / "RUN-R4-001"
+        pre_hashes = {f.name: sha256_bytes(f.read_bytes()) for f in run_dir.iterdir() if f.is_file()}
+
+        # Attempt 1: identical save_run -> strict no-op with byte identity preserved
+        m_ident, p_ident = st.save_run(
+            run_id="RUN-R4-001",
+            scenario_data=sc,
+            events_data=ev,
+            final_units_data=fu,
+        )
+        assert m_ident.model_dump() == manifest.model_dump()
+        post_ident_hashes = {f.name: sha256_bytes(f.read_bytes()) for f in run_dir.iterdir() if f.is_file()}
+        assert pre_hashes == post_ident_hashes
+
+        # Attempt 2: conflicting save_run with mutated events -> MUST fail before mutation
+        ev_conflict = [{"step": 1, "event_type": "CONFLICTING_ACTION"}]
+        with pytest.raises(ValueError, match="manifest identity collision"):
+            st.save_run(
+                run_id="RUN-R4-001",
+                scenario_data=sc,
+                events_data=ev_conflict,
+                final_units_data=fu,
+            )
+
+        # Assert every pre-existing component + manifest remains 100% byte-identical
+        post_conflict_hashes = {f.name: sha256_bytes(f.read_bytes()) for f in run_dir.iterdir() if f.is_file()}
+        assert pre_hashes == post_conflict_hashes
+        assert st.verify_run("RUN-R4-001")["all_ok"] is True
+
+    def test_import_package_fail_before_mutation_on_conflict(self, tmp_path):
+        """S1-R4: conflicting import_package must fail before mutating an existing run."""
+        st = RunManifestStore(tmp_path)
+        sc = {"scenario_id": "SCN-IMP-R4", "max_steps": 1, "seed": 1}
+        ev = [{"step": 1, "event_type": "stand"}]
+        fu = [{"unit_id": "U1", "personnel_scenario": 200}]
+        st.save_run(run_id="RUN-IMP-001", scenario_data=sc, events_data=ev, final_units_data=fu)
+
+        run_dir = tmp_path / "RUN-IMP-001"
+        pre_hashes = {f.name: sha256_bytes(f.read_bytes()) for f in run_dir.iterdir() if f.is_file()}
+
+        # Build a valid package for a DIFFERENT run content under the SAME run_id
+        pkg_conflict_store = RunManifestStore(tmp_path / "scratch_store")
+        ev_conflict = [{"step": 1, "event_type": "CONFLICT_IMPORT"}]
+        pkg_conflict_store.save_run(run_id="RUN-IMP-001", scenario_data=sc, events_data=ev_conflict, final_units_data=fu)
+        conflict_pkg = pkg_conflict_store.export_package("RUN-IMP-001")
+
+        # Import into original store: MUST fail before mutation
+        with pytest.raises(ValueError, match="manifest identity collision"):
+            st.import_package(conflict_pkg)
+
+        post_hashes = {f.name: sha256_bytes(f.read_bytes()) for f in run_dir.iterdir() if f.is_file()}
+        assert pre_hashes == post_hashes
+        assert st.verify_run("RUN-IMP-001")["all_ok"] is True
+
+    def test_migrate_legacy_run_fail_before_mutation_on_conflict(self, tmp_path):
+        """S1-R4: conflicting legacy migration must fail before mutating pre-existing run."""
+        legacy_file = Path("runs/verified/RUN-SCN-GUJU-1019-BASE-a102422c98e9.json")
+        st = RunManifestStore(tmp_path)
+        run_id = "RUN-SCN-GUJU-1019-BASE-a102422c98e9"
+
+        # Pre-seed run_id with conflicting data
+        sc_conflict = {"scenario_id": "SCN-FAKE", "max_steps": 1}
+        st.save_run(run_id=run_id, scenario_data=sc_conflict, events_data=[], final_units_data=[])
+
+        run_dir = tmp_path / run_id
+        pre_dest_hashes = {f.name: sha256_bytes(f.read_bytes()) for f in run_dir.iterdir() if f.is_file()}
+        pre_legacy_bytes = legacy_file.read_bytes()
+
+        # Migrate legacy run with colliding run_id
+        with pytest.raises(ValueError, match="manifest identity collision"):
+            st.migrate_legacy_run(legacy_file)
+
+        # Check destination run directory and source legacy file remain completely untouched
+        post_dest_hashes = {f.name: sha256_bytes(f.read_bytes()) for f in run_dir.iterdir() if f.is_file()}
+        assert pre_dest_hashes == post_dest_hashes
+        assert legacy_file.read_bytes() == pre_legacy_bytes
+
+    def test_injected_mid_write_failure_leaves_no_partial_run(self, tmp_path, monkeypatch):
+        """S1-R4: failure during staging leaves no accepted partial canonical run."""
+        st = RunManifestStore(tmp_path)
+        run_id = "RUN-FAIL-STAGING"
+        run_dir = tmp_path / run_id
+
+        # Injected failure on writing scenario.json inside staging
+        orig_write_bytes = Path.write_bytes
+        def mock_write_bytes(self, data):
+            if "scenario.json" in str(self):
+                raise OSError("Injected disk failure during scenario write")
+            return orig_write_bytes(self, data)
+
+        monkeypatch.setattr(Path, "write_bytes", mock_write_bytes)
+
+        sc = {"scenario_id": "SCN-FAIL"}
+        with pytest.raises(OSError, match="Injected disk failure"):
+            st.save_run(run_id=run_id, scenario_data=sc, events_data=[], final_units_data=[])
+
+        # Assert no partial run directory or manifest was published
+        assert not run_dir.exists()
+        assert st.get(run_id) is None
+        # Assert no staging directories leaked
+        staging_dirs = list(tmp_path.glob(".staging_*"))
+        assert len(staging_dirs) == 0
 
 
 
