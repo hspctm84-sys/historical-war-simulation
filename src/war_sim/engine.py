@@ -232,20 +232,24 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
         target_coord = (t.position_x, t.position_y)
         target_label = target_id
     elif unit.current_order == "retreat":
-        # Retreat toward a configured map edge. Default "west" preserves the
-        # legacy own-edge behavior; grid["retreat_edge"] may be set to
-        # "west" | "east" | "north" | "south" per scenario (e.g. a routed army
-        # historically fleeing up a valley).
-        edge = str(grid.get("retreat_edge", "west")).lower() if grid else "west"
-        if edge == "east":
-            target_coord = (float(width) - 1.0, unit.position_y)
-        elif edge == "north":
-            target_coord = (unit.position_x, 1.0)
-        elif edge == "south":
-            target_coord = (unit.position_x, float(height) - 1.0)
+        if getattr(unit, "retreat_objective", None) is not None:
+            target_coord = (float(unit.retreat_objective[0]), float(unit.retreat_objective[1]))
+            target_label = f"retreat_objective:({target_coord[0]},{target_coord[1]})"
         else:
-            target_coord = (1.0, unit.position_y)
-        target_label = f"retreat_edge:{edge}"
+            # Retreat toward a configured map edge. Default "west" preserves the
+            # legacy own-edge behavior; grid["retreat_edge"] may be set to
+            # "west" | "east" | "north" | "south" per scenario (e.g. a routed army
+            # historically fleeing up a valley).
+            edge = str(grid.get("retreat_edge", "west")).lower() if grid else "west"
+            if edge == "east":
+                target_coord = (float(width) - 1.0, unit.position_y)
+            elif edge == "north":
+                target_coord = (unit.position_x, 1.0)
+            elif edge == "south":
+                target_coord = (unit.position_x, float(height) - 1.0)
+            else:
+                target_coord = (1.0, unit.position_y)
+            target_label = f"retreat_edge:{edge}"
     elif unit.current_order == "march" and target_id is None:
         return
     if target_coord is None:
@@ -460,19 +464,38 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
             )
 
             # Apply casualties + morale/cohesion/fatigue deltas
-            units[atk.unit_id].personnel_scenario -= c_res.attacker_loss.personnel_lost
-            units[defe.unit_id].personnel_scenario -= c_res.defender_loss.personnel_lost
-            for u, loss in ((units[atk.unit_id], c_res.attacker_loss), (units[defe.unit_id], c_res.defender_loss)):
+            atk_loss = c_res.attacker_loss
+            def_loss = c_res.defender_loss
+
+            for u, loss in ((units[atk.unit_id], atk_loss), (units[defe.unit_id], def_loss)):
+                # Personnel conservation
+                act_lost = min(u.personnel_scenario, loss.personnel_lost)
+                if act_lost < loss.personnel_lost:
+                    scale = act_lost / max(1, loss.personnel_lost)
+                    k = int(loss.killed * scale)
+                    w = int(loss.wounded * scale)
+                    c = int(loss.captured * scale)
+                    r = act_lost - (k + w + c)
+                else:
+                    k, w, c, r = loss.killed, loss.wounded, loss.captured, loss.routed_personnel
+                
+                u.personnel_scenario -= act_lost
+                u.casualties_killed += k
+                u.casualties_wounded += w
+                u.casualties_captured += c
+                u.casualties_routed += r
+
                 u.morale = max(0.0, round(u.morale + loss.morale_delta, 3))
                 u.cohesion = max(0.0, round(u.cohesion + loss.cohesion_delta, 3))
                 u.fatigue = min(1.0, round(u.fatigue + loss.fatigue_delta, 3))
-            # Routed units retreat
-            if c_res.attacker_loss.routed:
-                units[atk.unit_id].current_order = "retreat"
-                units[atk.unit_id].order_target = None
-            if c_res.defender_loss.routed:
-                units[defe.unit_id].current_order = "retreat"
-                units[defe.unit_id].order_target = None
+
+                if getattr(loss, "surrendered", False):
+                    u.surrendered = True
+                    u.current_order = "hold"
+                    u.order_target = None
+                elif loss.routed:
+                    u.current_order = "retreat"
+                    u.order_target = None
 
             events.append(
                 SimulationEvent(

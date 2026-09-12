@@ -24,6 +24,12 @@ class CombatLossRecord(BaseModel):
     cohesion_delta: float
     fatigue_delta: float
     routed: bool
+    # S2 Physical Invariants & Detailed Casualty Tracking
+    killed: int = 0
+    wounded: int = 0
+    captured: int = 0
+    routed_personnel: int = 0
+    surrendered: bool = False
 
 
 class CombatResult(BaseModel):
@@ -35,6 +41,40 @@ class CombatResult(BaseModel):
     attacker_loss: CombatLossRecord
     defender_loss: CombatLossRecord
     winner_side: Optional[str] = None
+
+
+def partition_casualties(
+    total_loss: int,
+    intensity: CombatIntensity = CombatIntensity.BATTLE,
+    surrendered: bool = False,
+    routed: bool = False,
+) -> Tuple[int, int, int, int]:
+    """Partition total personnel lost into (killed, wounded, captured, routed_personnel).
+    
+    Conservation Invariant: killed + wounded + captured + routed_personnel == total_loss.
+    """
+    if total_loss <= 0:
+        return 0, 0, 0, 0
+    
+    if surrendered:
+        k = int(total_loss * 0.05)
+        w = int(total_loss * 0.05)
+        c = total_loss - (k + w)
+        return k, w, c, 0
+        
+    if intensity == CombatIntensity.PURSUIT or routed:
+        k = int(total_loss * 0.35)
+        w = int(total_loss * 0.25)
+        c = int(total_loss * 0.20)
+        r = total_loss - (k + w + c)
+        return k, w, c, r
+
+    # Standard pitched battle / skirmish
+    k = int(total_loss * 0.30)
+    w = int(total_loss * 0.50)
+    c = int(total_loss * 0.10)
+    r = total_loss - (k + w + c)
+    return k, w, c, r
 
 
 def compute_effective_combat_power(unit: UnitState, terrain_multiplier: float = 1.0) -> float:
@@ -71,7 +111,7 @@ def resolve_combat(
     atk_ratio = atk_pow / total_pow
     def_ratio = def_pow / total_pow
 
-    # Base casualty rate: 5% for skirmish, 15% for battle, 25% for pursuit
+    # Base casualty rate: 5% for skirmish, 12% for battle, 25% for pursuit
     rate_map = {
         CombatIntensity.SKIRMISH: 0.05,
         CombatIntensity.BATTLE: 0.12,
@@ -87,10 +127,37 @@ def resolve_combat(
     atk_men_lost = int(attacker.personnel_scenario * atk_loss_pct)
     def_men_lost = int(defender.personnel_scenario * def_loss_pct)
 
-    atk_routed = (attacker.personnel_scenario - atk_men_lost < attacker.personnel_scenario * 0.4)
-    def_routed = (defender.personnel_scenario - def_men_lost < defender.personnel_scenario * 0.4)
+    # S2 Reachable rout & surrender
+    atk_routed = (
+        (attacker.personnel_scenario - atk_men_lost < attacker.personnel_scenario * 0.4)
+        or (attacker.morale < 0.25)
+        or (attacker.cohesion < 0.20)
+    )
+    def_routed = (
+        (defender.personnel_scenario - def_men_lost < defender.personnel_scenario * 0.4)
+        or (defender.morale < 0.25)
+        or (defender.cohesion < 0.20)
+    )
 
-    winner = attacker.side if (atk_pow > def_pow and not atk_routed) else (defender.side if not def_routed else None)
+    atk_surrendered = (
+        atk_routed
+        and (attacker.personnel_scenario - atk_men_lost < attacker.personnel_scenario * 0.02)
+        and (atk_pow / max(0.1, def_pow) < 0.05)
+        and (attacker.morale <= 0.05)
+    )
+    def_surrendered = (
+        def_routed
+        and (defender.personnel_scenario - def_men_lost < defender.personnel_scenario * 0.02)
+        and (def_pow / max(0.1, atk_pow) < 0.05)
+        and (defender.morale <= 0.05)
+    )
+
+    atk_k, atk_w, atk_c, atk_r = partition_casualties(atk_men_lost, intensity, atk_surrendered, atk_routed)
+    def_k, def_w, def_c, def_r = partition_casualties(def_men_lost, intensity, def_surrendered, def_routed)
+
+    winner = attacker.side if (atk_pow > def_pow and not atk_routed and not atk_surrendered) else (
+        defender.side if (not def_routed and not def_surrendered) else None
+    )
 
     return CombatResult(
         step_index=step_index,
@@ -105,6 +172,11 @@ def resolve_combat(
             cohesion_delta=-round(atk_loss_pct * 0.4, 3),
             fatigue_delta=0.3,
             routed=atk_routed,
+            killed=atk_k,
+            wounded=atk_w,
+            captured=atk_c,
+            routed_personnel=atk_r,
+            surrendered=atk_surrendered,
         ),
         defender_loss=CombatLossRecord(
             unit_id=defender.unit_id,
@@ -113,6 +185,11 @@ def resolve_combat(
             cohesion_delta=-round(def_loss_pct * 0.4, 3),
             fatigue_delta=0.3,
             routed=def_routed,
+            killed=def_k,
+            wounded=def_w,
+            captured=def_c,
+            routed_personnel=def_r,
+            surrendered=def_surrendered,
         ),
         winner_side=winner,
     )

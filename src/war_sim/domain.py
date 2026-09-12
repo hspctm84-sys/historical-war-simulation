@@ -6,7 +6,7 @@ UnitState, MobilityClass, Movement, Supply, and Force Status.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from pydantic import BaseModel, Field
 
 
@@ -48,8 +48,16 @@ class UnitState(BaseModel):
     # Orders and provenance
     current_order: str = "hold"
     order_target: Optional[str] = None  # unit_id of target for attack/march/retreat orders
+    retreat_objective: Optional[Tuple[float, float]] = None
     provenance_ids: List[str] = Field(default_factory=list)
     assumption_ids: List[str] = Field(default_factory=list)
+
+    # S2 Physical Invariants & Detailed Casualty Tracking
+    casualties_killed: int = Field(default=0, ge=0)
+    casualties_wounded: int = Field(default=0, ge=0)
+    casualties_captured: int = Field(default=0, ge=0)
+    casualties_routed: int = Field(default=0, ge=0)
+    surrendered: bool = Field(default=False)
 
 
 class MovementConfig(BaseModel):

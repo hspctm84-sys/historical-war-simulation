@@ -69,13 +69,14 @@ class TestSnapshots:
     def test_run_id_unchanged_by_snapshots(self):
         """Event-stream-only hash: the known DEM scenario run id must not move.
 
-        Pin updated 2026-09-10 for the S2 routing model change (terrain-aware
-        Dijkstra paths); pre-routing ids: ce73083272d8, a9160dc91dc1-era.
+        Pin updated 2026-09-12 for S2 physical model correction (casualty breakdown,
+        simultaneous resolution, personnel conservation, reachable rout/surrender);
+        pre-S2 id: a9160dc91dc1.
         """
         sc = _build_scenario(_load_scenario(
             REPO / "scenarios" / "goryeo_khitan_1019" / "guju_dem_validation.json"))
         r = run_scenario(sc)
-        assert r.run_id == "RUN-SCN-GUJU-1019-DEM-VALIDATION-a9160dc91dc1"
+        assert r.run_id == "RUN-SCN-GUJU-1019-DEM-VALIDATION-9cab59a8c4c7"
 
     def test_snapshots_deterministic(self):
         r1 = run_scenario(_mini_scenario())
