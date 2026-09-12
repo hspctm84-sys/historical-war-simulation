@@ -2,7 +2,7 @@
   "evidence_kind": "s0_governed_blobs",
   "contract_version": "s0.contracts.v1",
   "invariant": "manifest binds sha256 of governed blobs at measurement time; gate receipt records final commit/tree; verifier proves blob equality between them (no self-reference)",
-  "generated_at": "2026-09-12T10:35:30.270559+00:00",
+  "generated_at": "2026-09-12T10:35:41.827308+00:00",
   "measured_tree": "fd49d1a077ca32304e97f9d5973a6d66e1946b27",
   "governed_content_tree_sha256": "e075bc7e656497ba31757488aad680e380e1c6f0271519272ca4a290b44c4fb8",
   "blobs": {
