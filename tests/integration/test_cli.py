@@ -94,6 +94,29 @@ class TestRun:
         assert "scenario" in run_data
         assert run_data["scenario"]["scenario_id"] == "SCENARIO-CLI-TEST"
 
+    def test_run_store_failure_fails_closed(self, scenario_file: Path, tmp_path: Path, capsys, monkeypatch):
+        from war_sim.store import RunManifestStore
+
+        def mock_save_run(*args, **kwargs):
+            raise OSError("Injected disk failure during store persistence")
+
+        monkeypatch.setattr(RunManifestStore, "save_run", mock_save_run)
+
+        import os
+        old_cwd = os.getcwd()
+        os.chdir(tmp_path)
+        try:
+            rc = main(["run", str(scenario_file)])
+        finally:
+            os.chdir(old_cwd)
+
+        # S1-R1 requirement: fail-closed (non-zero return code)
+        assert rc != 0
+        captured = capsys.readouterr()
+        # Proves no successful canonical receipt is emitted
+        assert "RUN COMPLETE" not in captured.out
+        assert "fail-closed" in captured.err
+
 
 class TestReplay:
     def test_replay_determinism(self, scenario_file: Path, tmp_path: Path, capsys):

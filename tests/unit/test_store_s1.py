@@ -178,6 +178,59 @@ class TestRunManifestStore:
         with pytest.raises(ValueError, match="mismatch.*tamper detected"):
             target_store.import_package(tampered_pkg)
 
+    def test_migrated_legacy_run_export_import_and_tamper_detection(self, tmp_path):
+        """S1-R2: migrated legacy run full lifecycle (migration -> export -> import -> tamper detection)."""
+        import hashlib
+        legacy_file = Path("runs/verified/RUN-SCN-GUJU-1019-BASE-a102422c98e9.json")
+        assert legacy_file.exists()
+        pre_legacy_bytes = legacy_file.read_bytes()
+        pre_legacy_sha256 = hashlib.sha256(pre_legacy_bytes).hexdigest()
+
+        # 1. Migrate in initial store
+        source_store = RunManifestStore(tmp_path / "source_store")
+        manifest, path = source_store.migrate_legacy_run(legacy_file)
+        run_id = manifest.run_id
+        assert run_id == "RUN-SCN-GUJU-1019-BASE-a102422c98e9"
+        assert source_store.verify_run(run_id)["all_ok"] is True
+
+        # 2. Export package from migrated run
+        pkg = source_store.export_package(run_id)
+        assert pkg["package_version"] == "s1.run_package.v1"
+        assert pkg["manifest"]["run_id"] == run_id
+
+        # 3. Import package into a completely fresh destination store
+        dest_store = RunManifestStore(tmp_path / "dest_store")
+        imported_manifest, imported_path = dest_store.import_package(pkg)
+        assert imported_manifest.run_id == run_id
+        assert imported_path.exists()
+        assert dest_store.verify_run(run_id)["all_ok"] is True
+
+        # 4. Equality / identity checks between source and imported manifest
+        assert imported_manifest.event_stream_sha256 == manifest.event_stream_sha256
+        assert imported_manifest.final_state_sha256 == manifest.final_state_sha256
+        assert imported_manifest.scenario_hash == manifest.scenario_hash
+
+        # 5. Mutate one persisted component by one byte -> fail-closed verification
+        imported_run_dir = tmp_path / "dest_store" / run_id
+        events_file = imported_run_dir / "events.json"
+        orig_event_bytes = events_file.read_bytes()
+        # Mutate single byte: flip the last character before newline
+        mutated_bytes = orig_event_bytes[:-2] + b"X\n"
+        events_file.write_bytes(mutated_bytes)
+
+        with pytest.raises(ValueError, match="tamper detected"):
+            dest_store.verify_run(run_id, fail_closed=True)
+        res = dest_store.verify_run(run_id, fail_closed=False)
+        assert res["event_stream_ok"] is False
+        assert res["all_ok"] is False
+
+        # 6. Prove original legacy source file remains 100% untouched throughout
+        post_legacy_bytes = legacy_file.read_bytes()
+        post_legacy_sha256 = hashlib.sha256(post_legacy_bytes).hexdigest()
+        assert pre_legacy_sha256 == post_legacy_sha256
+        assert pre_legacy_bytes == post_legacy_bytes
+
+
 
 class TestSourceVersionStoreAndTrace:
     def test_source_version_identity_and_coexistence(self, tmp_path):

@@ -215,3 +215,23 @@ class TestMeasureBatch:
         gis = report.get("gis_export", {})
         assert gis["checked"] >= 1
         assert gis["all_ok"] is True
+
+    def test_batch_store_failure_fails_closed(self, tmp_path, monkeypatch):
+        """S1-R1: Batch execution fails closed if canonical contract persistence fails."""
+        from war_sim.store import RunManifestStore
+
+        def mock_save_run(*args, **kwargs):
+            raise OSError("Injected disk failure during batch store persistence")
+
+        monkeypatch.setattr(RunManifestStore, "save_run", mock_save_run)
+
+        report = measure_batch(
+            runs_dir=tmp_path,
+            verify_determinism=False,
+            verify_gis=False,
+        )
+        # Proves no successful canonical receipt: all attempted scenarios fail
+        assert len(report["failures"]) > 0
+        assert report["batch_summary"]["successful"] == 0
+        assert "Injected disk failure" in report["failures"][0]["error"]
+

@@ -220,7 +220,8 @@ def cmd_run(args: argparse.Namespace) -> int:
             stochastic_policy=f"seeded:{scenario.seed}",
         )
     except Exception as exc:
-        print(f"WARNING: failed to store canonical contract manifest: {exc}", file=sys.stderr)
+        print(f"ERROR: failed to store canonical contract manifest (fail-closed): {exc}", file=sys.stderr)
+        return 1
 
     print(f"RUN COMPLETE: {result.run_id}")
     print(f"  scenario: {result.scenario_id}")
