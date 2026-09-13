@@ -59,6 +59,55 @@ def test_surrender_reachability():
     assert res.defender_loss.killed + res.defender_loss.wounded + res.defender_loss.captured == res.defender_loss.personnel_lost
 
 
+def test_surrender_reachability_in_full_simulation():
+    """Verify units reach surrender through normal run_scenario state evolution without manual injection."""
+    grid = {
+        "width": 10,
+        "height": 10,
+        "cell_km": 1.0,
+        "rows": [["plains"] * 10 for _ in range(10)],
+    }
+    atk = UnitState(
+        unit_id="ATK_CORPS",
+        side="attacker",
+        mobility_class=MobilityClass.HEAVY_CAVALRY,
+        personnel_min=10000,
+        personnel_max=10000,
+        personnel_scenario=10000,
+        position_x=5.0,
+        position_y=5.0,
+        morale=1.0,
+        cohesion=1.0,
+        current_order="attack",
+        order_target="DEF_POCKET",
+    )
+    defe = UnitState(
+        unit_id="DEF_POCKET",
+        side="defender",
+        mobility_class=MobilityClass.INFANTRY,
+        personnel_min=100,
+        personnel_max=100,
+        personnel_scenario=100,
+        position_x=5.0,
+        position_y=5.0,
+        morale=0.04,
+        cohesion=0.04,
+        current_order="hold",
+    )
+    sc = SimulationScenario(
+        scenario_id="SCN-SURRENDER-FULL-SIM",
+        name="Surrender Simulation Trajectory Test",
+        units=[atk, defe],
+        max_steps=2,
+        grid=grid,
+    )
+    res = run_scenario(sc)
+    fin_defe = next(u for u in res.final_units if u.unit_id == "DEF_POCKET")
+    assert getattr(fin_defe, "surrendered", False) is True, "Unit failed to reach surrendered state in full simulation"
+    assert fin_defe.casualties_captured > 0, "No prisoners captured on surrender"
+    assert fin_defe.current_order == "hold", "Surrendered unit must have order pinned to hold"
+
+
 def test_simultaneous_combat_invariance():
     """Verify combat calculations are invariant given symmetric power."""
     u1 = UnitState(
@@ -91,22 +140,41 @@ def test_simultaneous_combat_invariance():
 
 
 def test_engine_simultaneous_order_invariance_permutations():
-    """Verify simulation result is strictly invariant to unit permutation order."""
+    """Verify simulation result is strictly invariant to unit permutation order across all 10 scenarios."""
     import itertools
     import copy
+    import random
     paths = _discover_scenarios()
-    # Test on a representative grid scenario
-    target_path = next(p for p in paths if "guju_dem_validation" in p.name)
-    sc = _build_scenario(_load_scenario(target_path))
-    base_run = run_scenario(sc)
-    
-    # Test all permutations of scenario units
-    for perm in itertools.permutations(sc.units):
-        sc_perm = copy.deepcopy(sc)
-        sc_perm.units = list(perm)
-        r_perm = run_scenario(sc_perm)
-        assert r_perm.run_id == base_run.run_id, f"Order variance detected: {r_perm.run_id} != {base_run.run_id}"
-        assert r_perm.run_hash == base_run.run_hash
+    assert len(paths) >= 10, f"Expected at least 10 scenarios, found {len(paths)}"
+
+    for p in paths:
+        sc = _build_scenario(_load_scenario(p))
+        base_run = run_scenario(sc)
+
+        # 1. Reverse unit order
+        sc_rev = copy.deepcopy(sc)
+        sc_rev.units.reverse()
+        r_rev = run_scenario(sc_rev)
+        assert r_rev.run_id == base_run.run_id, f"Order reverse variance in {p.name}: {r_rev.run_id} != {base_run.run_id}"
+        assert r_rev.run_hash == base_run.run_hash, f"Hash mismatch on reverse in {p.name}"
+
+        # 2. Permutations / Shuffles: if <= 4 units, all permutations; otherwise 10 random permutations
+        if len(sc.units) <= 4:
+            all_perms = list(itertools.permutations(sc.units))
+            for perm in all_perms:
+                sc_perm = copy.deepcopy(sc)
+                sc_perm.units = list(perm)
+                r_perm = run_scenario(sc_perm)
+                assert r_perm.run_id == base_run.run_id, f"Permutation variance in {p.name}"
+                assert r_perm.run_hash == base_run.run_hash
+        else:
+            for seed_i in range(10):
+                sc_shuf = copy.deepcopy(sc)
+                rng = random.Random(42 + seed_i)
+                rng.shuffle(sc_shuf.units)
+                r_shuf = run_scenario(sc_shuf)
+                assert r_shuf.run_id == base_run.run_id, f"Shuffle variance in {p.name}"
+                assert r_shuf.run_hash == base_run.run_hash
 
 
 def test_land_unit_cannot_cross_water_barrier():
@@ -283,7 +351,8 @@ def test_retreat_objective_semantics():
 
 
 def test_timestep_convergence():
-    """Verify that multiple fractional steps or equivalent movements converge smoothly."""
+    """Verify that movement under different integration step sizes and time resolutions converges smoothly."""
+    # 1. Monotonic progression across steps in run_scenario
     grid = {
         "width": 100,
         "height": 10,
@@ -312,7 +381,48 @@ def test_timestep_convergence():
     res = run_scenario(sc)
     snaps = res.unit_snapshots
     assert len(snaps) == 4
-    # Monotonic advance without step boundary teleportation
     xs = [s.units[0].position_x for s in snaps]
     assert xs == sorted(xs)
     assert xs[0] < xs[1] < xs[2] < xs[3]
+
+    # 2. Mathematical convergence under fractional sub-step integration (varying dt)
+    # Total distance allocated: 24 cells along path
+    path = [(0.0, 5.0), (10.0, 5.0), (25.0, 5.0), (50.0, 5.0)]
+    
+    # dt = 1.0 (1 step of 24)
+    x1, y1, _, m1 = _advance_along_path((0.0, 5.0), path, 24.0, grid, MobilityClass.INFANTRY)
+
+    # dt = 0.5 (2 steps of 12)
+    pos2 = (0.0, 5.0)
+    m2_tot = 0.0
+    for _ in range(2):
+        sub_path = [pos2] + [p for p in path if p[0] > pos2[0]]
+        x, y, _, m = _advance_along_path(pos2, sub_path, 12.0, grid, MobilityClass.INFANTRY)
+        pos2 = (x, y)
+        m2_tot += m
+
+    # dt = 0.25 (4 steps of 6)
+    pos4 = (0.0, 5.0)
+    m4_tot = 0.0
+    for _ in range(4):
+        sub_path = [pos4] + [p for p in path if p[0] > pos4[0]]
+        x, y, _, m = _advance_along_path(pos4, sub_path, 6.0, grid, MobilityClass.INFANTRY)
+        pos4 = (x, y)
+        m4_tot += m
+
+    # dt = 0.125 (8 steps of 3)
+    pos8 = (0.0, 5.0)
+    m8_tot = 0.0
+    for _ in range(8):
+        sub_path = [pos8] + [p for p in path if p[0] > pos8[0]]
+        x, y, _, m = _advance_along_path(pos8, sub_path, 3.0, grid, MobilityClass.INFANTRY)
+        pos8 = (x, y)
+        m8_tot += m
+
+    # Verify convergence: distances covered and final positions match within epsilon
+    assert abs(m1 - m2_tot) < 1e-4, f"Mismatch dt=1 vs dt=0.5: {m1} vs {m2_tot}"
+    assert abs(m1 - m4_tot) < 1e-4, f"Mismatch dt=1 vs dt=0.25: {m1} vs {m4_tot}"
+    assert abs(m1 - m8_tot) < 1e-4, f"Mismatch dt=1 vs dt=0.125: {m1} vs {m8_tot}"
+    assert abs(x1 - pos2[0]) < 1e-2, f"Pos mismatch dt=1 vs dt=0.5: {x1} vs {pos2[0]}"
+    assert abs(x1 - pos4[0]) < 1e-2, f"Pos mismatch dt=1 vs dt=0.25: {x1} vs {pos4[0]}"
+    assert abs(x1 - pos8[0]) < 1e-2, f"Pos mismatch dt=1 vs dt=0.125: {x1} vs {pos8[0]}"
