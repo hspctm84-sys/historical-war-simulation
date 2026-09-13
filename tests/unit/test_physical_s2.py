@@ -426,3 +426,84 @@ def test_timestep_convergence():
     assert abs(x1 - pos2[0]) < 1e-2, f"Pos mismatch dt=1 vs dt=0.5: {x1} vs {pos2[0]}"
     assert abs(x1 - pos4[0]) < 1e-2, f"Pos mismatch dt=1 vs dt=0.25: {x1} vs {pos4[0]}"
     assert abs(x1 - pos8[0]) < 1e-2, f"Pos mismatch dt=1 vs dt=0.125: {x1} vs {pos8[0]}"
+
+
+def test_authoritative_engine_resolution_convergence_across_combat_and_movement():
+    """Verify authoritative run_scenario engine convergence across movement, combat, casualties, morale, and surrender under differing spatial/temporal resolutions."""
+    def run_resolution(scale: float):
+        # Scale grid spatial resolution (cell_km = 1.0/scale)
+        grid = {
+            "width": int(100 * scale),
+            "height": int(20 * scale),
+            "cell_km": 1.0 / scale,
+            "rows": [["plains"] * int(100 * scale) for _ in range(int(20 * scale))],
+        }
+        atk = UnitState(
+            unit_id="ATK",
+            side="blue",
+            mobility_class=MobilityClass.HEAVY_CAVALRY,
+            personnel_min=10000,
+            personnel_max=10000,
+            personnel_scenario=10000,
+            position_x=0.0,
+            position_y=5.0 * scale,
+            morale=1.0,
+            cohesion=1.0,
+            current_order="attack",
+            order_target="DEF",
+        )
+        defe = UnitState(
+            unit_id="DEF",
+            side="red",
+            mobility_class=MobilityClass.INFANTRY,
+            personnel_min=100,
+            personnel_max=100,
+            personnel_scenario=100,
+            position_x=10.0 * scale,
+            position_y=5.0 * scale,
+            morale=0.04,
+            cohesion=0.04,
+            current_order="hold",
+        )
+        sc = SimulationScenario(
+            scenario_id="SCN-AUTHORITATIVE-RES-CONV",
+            name="Authoritative Resolution Convergence",
+            units=[atk, defe],
+            max_steps=2,
+            grid=grid,
+            seed=42,
+        )
+        res = run_scenario(sc)
+        fin_atk = next(u for u in res.final_units if u.unit_id == "ATK")
+        fin_def = next(u for u in res.final_units if u.unit_id == "DEF")
+        return {
+            "atk_pos_km": fin_atk.position_x / scale,
+            "def_pos_km": fin_def.position_x / scale,
+            "atk_losses": 10000 - fin_atk.personnel_scenario,
+            "def_losses": 100 - fin_def.personnel_scenario,
+            "atk_morale": fin_atk.morale,
+            "def_morale": fin_def.morale,
+            "def_captured": fin_def.casualties_captured,
+            "def_surrendered": getattr(fin_def, "surrendered", False),
+        }
+
+    r1 = run_resolution(1.0)
+    r2 = run_resolution(2.0)
+    r4 = run_resolution(4.0)
+
+    # 1. Positional convergence in physical km space
+    assert abs(r1["atk_pos_km"] - r2["atk_pos_km"]) < 1e-2
+    assert abs(r1["atk_pos_km"] - r4["atk_pos_km"]) < 1e-2
+    assert abs(r1["def_pos_km"] - r2["def_pos_km"]) < 1e-2
+
+    # 2. Combat casualty convergence
+    assert r1["atk_losses"] == r2["atk_losses"] == r4["atk_losses"]
+    assert r1["def_losses"] == r2["def_losses"] == r4["def_losses"]
+
+    # 3. Morale convergence
+    assert abs(r1["atk_morale"] - r2["atk_morale"]) < 1e-3
+    assert abs(r1["def_morale"] - r2["def_morale"]) < 1e-3
+
+    # 4. Surrender / Rout state convergence
+    assert r1["def_surrendered"] is True and r2["def_surrendered"] is True and r4["def_surrendered"] is True
+    assert r1["def_captured"] == r2["def_captured"] == r4["def_captured"] == 76
