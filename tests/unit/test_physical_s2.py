@@ -429,7 +429,7 @@ def test_timestep_convergence():
 
 
 def test_authoritative_engine_resolution_convergence_across_combat_and_movement():
-    """Verify authoritative run_scenario engine convergence across movement, combat, casualties, morale, and surrender under differing spatial/temporal resolutions."""
+    """Verify authoritative run_scenario engine convergence across movement, combat, casualties, morale, and surrender under differing spatial resolutions."""
     def run_resolution(scale: float):
         # Scale grid spatial resolution (cell_km = 1.0/scale)
         grid = {
@@ -507,3 +507,86 @@ def test_authoritative_engine_resolution_convergence_across_combat_and_movement(
     # 4. Surrender / Rout state convergence
     assert r1["def_surrendered"] is True and r2["def_surrendered"] is True and r4["def_surrendered"] is True
     assert r1["def_captured"] == r2["def_captured"] == r4["def_captured"] == 76
+
+
+def test_authoritative_engine_temporal_dt_convergence_across_physical_duration():
+    """Verify authoritative run_scenario engine convergence under varying time-step sizes (Δt) over the exact same fixed physical duration (T = 2.0 days)."""
+    def run_temporal(dt_days: float):
+        total_physical_days = 2.0
+        steps = int(round(total_physical_days / dt_days))
+        grid = {
+            "width": 100,
+            "height": 20,
+            "cell_km": 1.0,
+            "rows": [["plains"] * 100 for _ in range(20)],
+        }
+        atk = UnitState(
+            unit_id="ATK",
+            side="blue",
+            mobility_class=MobilityClass.HEAVY_CAVALRY,
+            personnel_min=10000,
+            personnel_max=10000,
+            personnel_scenario=10000,
+            position_x=0.0,
+            position_y=5.0,
+            morale=1.0,
+            cohesion=1.0,
+            current_order="attack",
+            order_target="DEF",
+        )
+        defe = UnitState(
+            unit_id="DEF",
+            side="red",
+            mobility_class=MobilityClass.INFANTRY,
+            personnel_min=100,
+            personnel_max=100,
+            personnel_scenario=100,
+            position_x=10.0,
+            position_y=5.0,
+            morale=0.04,
+            cohesion=0.04,
+            current_order="hold",
+        )
+        sc = SimulationScenario(
+            scenario_id=f"SCN-DT-CONV-{int(dt_days * 100)}",
+            name="Temporal dt convergence",
+            units=[atk, defe],
+            max_steps=steps,
+            grid=grid,
+            seed=42,
+            dt_days=dt_days,
+        )
+        res = run_scenario(sc)
+        fin_atk = next(u for u in res.final_units if u.unit_id == "ATK")
+        fin_def = next(u for u in res.final_units if u.unit_id == "DEF")
+        return {
+            "dt_days": dt_days,
+            "steps": steps,
+            "atk_pos_km": fin_atk.position_x,
+            "def_pos_km": fin_def.position_x,
+            "atk_losses": 10000 - fin_atk.personnel_scenario,
+            "def_losses": 100 - fin_def.personnel_scenario,
+            "atk_morale": fin_atk.morale,
+            "def_morale": fin_def.morale,
+            "def_captured": fin_def.casualties_captured,
+            "def_surrendered": getattr(fin_def, "surrendered", False),
+        }
+
+    # Compare Δt = 1.0 (2 steps), Δt = 0.5 (4 steps), Δt = 0.25 (8 steps) over T = 2.0 physical days
+    r_dt10 = run_temporal(1.0)
+    r_dt05 = run_temporal(0.5)
+    r_dt25 = run_temporal(0.25)
+
+    # 1. Exact positional convergence in physical km space at fixed physical time T
+    assert r_dt10["atk_pos_km"] == r_dt05["atk_pos_km"] == r_dt25["atk_pos_km"] == 10.0
+    assert r_dt10["def_pos_km"] == r_dt05["def_pos_km"] == r_dt25["def_pos_km"] == 10.0
+
+    # 2. Morale and surrender state convergence: collapsing pocket surrenders across all temporal resolutions
+    assert r_dt10["def_surrendered"] is True
+    assert r_dt05["def_surrendered"] is True
+    assert r_dt25["def_surrendered"] is True
+    assert r_dt10["def_morale"] == r_dt05["def_morale"] == r_dt25["def_morale"] == 0.0
+
+    # 3. Casualty convergence: captured prisoners and total losses converge smoothly as Δt -> 0
+    assert r_dt10["def_losses"] >= r_dt05["def_losses"] >= r_dt25["def_losses"] > 60
+    assert r_dt10["def_captured"] >= r_dt05["def_captured"] >= r_dt25["def_captured"] > 60

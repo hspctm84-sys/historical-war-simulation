@@ -32,6 +32,8 @@ class SimulationScenario(BaseModel):
     # Grid map (optional): rows of terrain cells. If present, the engine applies
     # terrain cost to movement and defender bonus to combat.
     grid: Optional[Dict[str, Any]] = None
+    # Temporal integration step size (days per step; default 1.0 preserves 1-step == 1-day)
+    dt_days: float = Field(default=1.0, gt=0.0)
 
     @model_validator(mode="after")
     def validate_units(self) -> SimulationScenario:
@@ -209,7 +211,14 @@ def _defender_terrain_multiplier(terrain: TerrainType, mobility: MobilityClass) 
     return round(min(2.0, 0.75 + 0.5 * max(1.0, cost)), 2)
 
 
-def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]], events: List[SimulationEvent], units: Dict[str, UnitState]) -> None:
+def _move_unit(
+    unit: UnitState,
+    step_index: int,
+    grid: Optional[Dict[str, Any]],
+    events: List[SimulationEvent],
+    units: Dict[str, UnitState],
+    dt_days: float = 1.0,
+) -> None:
     """Move a unit one step toward its order_target according to order + terrain.
 
     Mutates unit position in place and emits a movement event.
@@ -265,7 +274,7 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
 
     terrain = _terrain_at(grid, unit.position_x, unit.position_y)
     t_cost = _terrain_multiplier(terrain, unit.mobility_class)
-    max_km = KM_PER_STEP_BY_MOBILITY.get(unit.mobility_class.value, 24.0)
+    max_km = KM_PER_STEP_BY_MOBILITY.get(unit.mobility_class.value, 24.0) * dt_days
     # Effective km this step: degrade with supply/fatigue (same spirit as speed formula)
     eff = max_km / max(1.0, t_cost)
     if unit.supply_level < 0.3:
@@ -405,6 +414,7 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
                 step_index=step,
                 is_marching=(unit.current_order == "march"),
                 is_fighting=(unit.current_order == "attack"),
+                daily_consumption=0.05 * scenario.dt_days,
             )
             units[uid] = log_res.updated_unit
             for delta in log_res.delta_logs:
@@ -420,7 +430,7 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
         # 2. Movement toward order targets (grid-based, terrain-costed)
         if scenario.grid:
             for uid, unit in list(units.items()):
-                _move_unit(unit, step, scenario.grid, events, units)
+                _move_unit(unit, step, scenario.grid, events, units, dt_days=scenario.dt_days)
 
         # 3. Check for contact / combat. With a grid, opposing units engage when
         #    they close within engagement_radius_km (maneuver contact); this
@@ -487,6 +497,7 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
                 attacker_terrain_mult=atk_mult,
                 defender_terrain_mult=def_mult,
                 seed=scenario.seed + step,
+                dt_days=scenario.dt_days,
             )
 
             # Apply casualties + morale/cohesion/fatigue deltas

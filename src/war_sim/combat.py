@@ -100,6 +100,7 @@ def resolve_combat(
     attacker_terrain_mult: float = 1.0,
     defender_terrain_mult: float = 1.2,  # Defender bonus
     seed: Optional[int] = None,
+    dt_days: float = 1.0,
 ) -> CombatResult:
     """Deterministic combat resolver with explicit formulas."""
     rng = random.Random(seed) if seed is not None else random.Random(42)
@@ -118,11 +119,11 @@ def resolve_combat(
         CombatIntensity.PURSUIT: 0.25,
         CombatIntensity.SIEGE: 0.08,
     }
-    base_rate = rate_map.get(intensity, 0.10)
+    base_rate = rate_map.get(intensity, 0.10) * dt_days
 
     # Loss is inversely proportional to relative power
-    atk_loss_pct = min(0.6, base_rate * (def_ratio / max(0.1, atk_ratio)))
-    def_loss_pct = min(0.6, base_rate * (atk_ratio / max(0.1, def_ratio)))
+    atk_loss_pct = min(0.6 * dt_days, base_rate * (def_ratio / max(0.1, atk_ratio)))
+    def_loss_pct = min(0.6 * dt_days, base_rate * (atk_ratio / max(0.1, def_ratio)))
 
     atk_men_lost = int(attacker.personnel_scenario * atk_loss_pct)
     def_men_lost = int(defender.personnel_scenario * def_loss_pct)
@@ -176,7 +177,7 @@ def resolve_combat(
             personnel_lost=atk_men_lost,
             morale_delta=-round(atk_loss_pct * 0.5, 3),
             cohesion_delta=-round(atk_loss_pct * 0.4, 3),
-            fatigue_delta=0.3,
+            fatigue_delta=round(0.3 * dt_days, 3),
             routed=atk_routed,
             killed=atk_k,
             wounded=atk_w,
@@ -189,7 +190,7 @@ def resolve_combat(
             personnel_lost=def_men_lost,
             morale_delta=-round(def_loss_pct * 0.5, 3),
             cohesion_delta=-round(def_loss_pct * 0.4, 3),
-            fatigue_delta=0.3,
+            fatigue_delta=round(0.3 * dt_days, 3),
             routed=def_routed,
             killed=def_k,
             wounded=def_w,

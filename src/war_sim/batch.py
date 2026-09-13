@@ -177,9 +177,12 @@ def measure_batch(
             contract_store = RunManifestStore(runs_dir / "contracts")
             grid = scenario.grid or {}
             map_ver = grid.get("map_version", "synthetic-grid-v1") if grid else "synthetic-grid-v1"
+            sc_dump = scenario.model_dump()
+            if sc_dump.get("dt_days") == 1.0:
+                sc_dump.pop("dt_days", None)
             contract_store.save_run(
                 run_id=result1.run_id,
-                scenario_data=scenario.model_dump(),
+                scenario_data=sc_dump,
                 events_data=[e.model_dump() for e in result1.events],
                 final_units_data=[u.model_dump() for u in result1.final_units],
                 snapshots_data=[s.model_dump() for s in result1.unit_snapshots],

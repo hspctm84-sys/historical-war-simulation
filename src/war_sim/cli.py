@@ -81,8 +81,17 @@ def _save_run_payload(payload: Dict, path: Path) -> None:
         with path.open("x", encoding="utf-8") as output:
             output.write(content)
     except FileExistsError:
-        if _load_json(path) != payload:
-            raise ValueError(f"Run identity collision at {path}; preserve the existing run and use a new scenario_id or output directory")
+        existing = _load_json(path)
+        if existing != payload:
+            # Normalize backward-compatible default dt_days
+            norm_existing = json.loads(json.dumps(existing))
+            norm_payload = json.loads(json.dumps(payload))
+            if norm_existing.get("scenario", {}).get("dt_days") is None:
+                norm_existing.setdefault("scenario", {})["dt_days"] = 1.0
+            if norm_payload.get("scenario", {}).get("dt_days") is None:
+                norm_payload.setdefault("scenario", {})["dt_days"] = 1.0
+            if norm_existing != norm_payload:
+                raise ValueError(f"Run identity collision at {path}; preserve the existing run and use a new scenario_id or output directory")
 
 
 def _provenance_summary(run: SimulationRunResult) -> Dict[str, Any]:
