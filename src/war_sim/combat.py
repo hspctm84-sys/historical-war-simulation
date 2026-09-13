@@ -141,15 +141,21 @@ def resolve_combat(
 
     atk_surrendered = (
         atk_routed
-        and (attacker.personnel_scenario - atk_men_lost < attacker.personnel_scenario * 0.02)
         and (atk_pow / max(0.1, def_pow) < 0.05)
         and (attacker.morale <= 0.05)
+        and (
+            (attacker.personnel_scenario - atk_men_lost < attacker.personnel_scenario * 0.02)
+            or (attacker.current_order == "hold")
+        )
     )
     def_surrendered = (
         def_routed
-        and (defender.personnel_scenario - def_men_lost < defender.personnel_scenario * 0.02)
         and (def_pow / max(0.1, atk_pow) < 0.05)
         and (defender.morale <= 0.05)
+        and (
+            (defender.personnel_scenario - def_men_lost < defender.personnel_scenario * 0.02)
+            or (defender.current_order == "hold")
+        )
     )
 
     atk_k, atk_w, atk_c, atk_r = partition_casualties(atk_men_lost, intensity, atk_surrendered, atk_routed)

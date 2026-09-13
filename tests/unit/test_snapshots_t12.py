@@ -76,7 +76,9 @@ class TestSnapshots:
         sc = _build_scenario(_load_scenario(
             REPO / "scenarios" / "goryeo_khitan_1019" / "guju_dem_validation.json"))
         r = run_scenario(sc)
-        assert r.run_id == "RUN-SCN-GUJU-1019-DEM-VALIDATION-9cab59a8c4c7"
+        # Pin updated 2026-09-13 for S2 physical model correction (order invariance
+        # via canonical unit ordering; pre-invariance id: 9cab59a8c4c7).
+        assert r.run_id == "RUN-SCN-GUJU-1019-DEM-VALIDATION-ead7f5ea2d01"
 
     def test_snapshots_deterministic(self):
         r1 = run_scenario(_mini_scenario())

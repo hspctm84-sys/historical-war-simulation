@@ -25,7 +25,7 @@ def test_partition_casualties_conservation():
 
 
 def test_surrender_reachability():
-    """Verify units reach surrender or rout under extreme collapse conditions."""
+    """Verify units reach surrender under extreme collapse conditions (e.g. pinned/trapped while holding)."""
     atk = UnitState(
         unit_id="atk1",
         side="attacker",
@@ -37,6 +37,7 @@ def test_surrender_reachability():
         position_y=10.0,
         morale=1.0,
         cohesion=1.0,
+        current_order="attack",
     )
     defe = UnitState(
         unit_id="def1",
@@ -49,9 +50,13 @@ def test_surrender_reachability():
         position_y=10.0,
         morale=0.01,
         cohesion=0.01,
+        current_order="hold",
     )
     res = resolve_combat(atk, defe, step_index=1, location="Field", seed=42)
-    assert res.defender_loss.routed is True or res.defender_loss.surrendered is True
+    assert res.defender_loss.routed is True
+    assert res.defender_loss.surrendered is True
+    assert res.defender_loss.captured > 0
+    assert res.defender_loss.killed + res.defender_loss.wounded + res.defender_loss.captured == res.defender_loss.personnel_lost
 
 
 def test_simultaneous_combat_invariance():
@@ -83,6 +88,142 @@ def test_simultaneous_combat_invariance():
     res1 = resolve_combat(u1, u2, step_index=1, seed=100)
     res2 = resolve_combat(u2, u1, step_index=1, seed=100)
     assert res1.attacker_loss.personnel_lost == res2.attacker_loss.personnel_lost
+
+
+def test_engine_simultaneous_order_invariance_permutations():
+    """Verify simulation result is strictly invariant to unit permutation order."""
+    import itertools
+    import copy
+    paths = _discover_scenarios()
+    # Test on a representative grid scenario
+    target_path = next(p for p in paths if "guju_dem_validation" in p.name)
+    sc = _build_scenario(_load_scenario(target_path))
+    base_run = run_scenario(sc)
+    
+    # Test all permutations of scenario units
+    for perm in itertools.permutations(sc.units):
+        sc_perm = copy.deepcopy(sc)
+        sc_perm.units = list(perm)
+        r_perm = run_scenario(sc_perm)
+        assert r_perm.run_id == base_run.run_id, f"Order variance detected: {r_perm.run_id} != {base_run.run_id}"
+        assert r_perm.run_hash == base_run.run_hash
+
+
+def test_land_unit_cannot_cross_water_barrier():
+    """Verify land unit movement is blocked by sea cells (unrouted straight-line)."""
+    grid = {
+        "width": 10,
+        "height": 5,
+        "cell_km": 1.0,
+        "rows": [
+            ["plains", "plains", "sea", "plains", "plains", "plains", "plains", "plains", "plains", "plains"]
+            for _ in range(5)
+        ],
+    }
+    sc = SimulationScenario(
+        scenario_id="SCN-WATER-BARRIER",
+        name="Water Barrier Test",
+        units=[
+            UnitState(
+                unit_id="U_LAND",
+                side="blue",
+                mobility_class=MobilityClass.INFANTRY,
+                personnel_min=100,
+                personnel_max=100,
+                personnel_scenario=100,
+                position_x=0.0,
+                position_y=2.0,
+                current_order="retreat",
+                retreat_objective=(5.0, 2.0),
+            )
+        ],
+        max_steps=1,
+        grid=grid,
+    )
+    res = run_scenario(sc)
+    u_fin = res.final_units[0]
+    # Unit should be stopped before or at the edge of the sea barrier at x=2.0
+    assert u_fin.position_x < 2.0, f"Land unit crossed or entered water barrier: pos={u_fin.position_x}"
+
+
+def test_naval_unit_cannot_cross_land_barrier():
+    """Verify naval unit movement is blocked by land/mountain cells."""
+    grid = {
+        "width": 10,
+        "height": 5,
+        "cell_km": 1.0,
+        "rows": [
+            ["sea", "sea", "mountain", "sea", "sea", "sea", "sea", "sea", "sea", "sea"]
+            for _ in range(5)
+        ],
+    }
+    sc = SimulationScenario(
+        scenario_id="SCN-LAND-BARRIER",
+        name="Land Barrier Test",
+        units=[
+            UnitState(
+                unit_id="U_NAVY",
+                side="blue",
+                mobility_class=MobilityClass.WARSHIP,
+                personnel_min=100,
+                personnel_max=100,
+                personnel_scenario=100,
+                position_x=0.0,
+                position_y=2.0,
+                current_order="retreat",
+                retreat_objective=(5.0, 2.0),
+            )
+        ],
+        max_steps=1,
+        grid=grid,
+    )
+    res = run_scenario(sc)
+    u_fin = res.final_units[0]
+    # Warship should be stopped before entering the mountain barrier at x=2.0
+    assert u_fin.position_x < 2.0, f"Warship crossed or entered land barrier: pos={u_fin.position_x}"
+
+
+def test_routing_around_terrain_barriers():
+    """Verify Dijkstra routing steers around terrain obstacles rather than entering them."""
+    # Place a wall in the middle: rows 1..3 at x=5 are mountain.
+    rows = [["plains"] * 10 for _ in range(5)]
+    rows[1][5] = "mountain"
+    rows[2][5] = "mountain"
+    rows[3][5] = "mountain"
+    # Row 0 and Row 4 remain plains as open corridors.
+    grid = {
+        "width": 10,
+        "height": 5,
+        "cell_km": 1.0,
+        "routing": True,
+        "rows": rows,
+    }
+    sc = SimulationScenario(
+        scenario_id="SCN-ROUTING-OBSTACLE",
+        name="Routing Obstacle Test",
+        units=[
+            UnitState(
+                unit_id="U_ROUTED",
+                side="blue",
+                mobility_class=MobilityClass.INFANTRY,
+                personnel_min=100,
+                personnel_max=100,
+                personnel_scenario=100,
+                position_x=3.0,
+                position_y=2.0,
+                current_order="retreat",
+                retreat_objective=(7.0, 2.0),
+            )
+        ],
+        max_steps=3,
+        grid=grid,
+    )
+    res = run_scenario(sc)
+    # Check that unit traversed around the wall via y=0 or y=4, never stepping on (5, 2)
+    for e in res.events:
+        if e.event_type == "movement":
+            pos = e.payload.get("new_position", [])
+            assert not (round(pos[0]) == 5 and round(pos[1]) in (1, 2, 3)), "Unit stepped into mountain barrier!"
 
 
 def test_s2_personnel_conservation_in_all_discovered_scenarios():
@@ -144,9 +285,9 @@ def test_retreat_objective_semantics():
 def test_timestep_convergence():
     """Verify that multiple fractional steps or equivalent movements converge smoothly."""
     grid = {
-        "width": 50,
+        "width": 100,
         "height": 10,
-        "rows": [["plains"] * 50 for _ in range(10)],
+        "rows": [["plains"] * 100 for _ in range(10)],
     }
     sc = SimulationScenario(
         scenario_id="SCN-CONV",
@@ -162,13 +303,16 @@ def test_timestep_convergence():
                 position_x=0.0,
                 position_y=5.0,
                 current_order="retreat",
-                retreat_objective=(40.0, 5.0),
+                retreat_objective=(80.0, 5.0),
             )
         ],
-        max_steps=2,
+        max_steps=4,
         grid=grid,
     )
     res = run_scenario(sc)
     snaps = res.unit_snapshots
-    assert len(snaps) == 2
-    assert snaps[0].units[0].position_x < snaps[1].units[0].position_x
+    assert len(snaps) == 4
+    # Monotonic advance without step boundary teleportation
+    xs = [s.units[0].position_x for s in snaps]
+    assert xs == sorted(xs)
+    assert xs[0] < xs[1] < xs[2] < xs[3]

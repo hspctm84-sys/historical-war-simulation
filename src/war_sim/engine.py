@@ -295,6 +295,29 @@ def _move_unit(unit: UnitState, step_index: int, grid: Optional[Dict[str, Any]],
         if dist < 1e-6:
             return
         km = min(eff_cells, dist)
+        
+        # Enforce impassable barriers (e.g. water for land units, land for naval)
+        # along the movement vector.
+        num_checks = max(1, int(km * 2.0))
+        actual_km = km
+        curr_x, curr_y = unit.position_x, unit.position_y
+        for step_i in range(1, num_checks + 1):
+            frac = step_i / num_checks
+            sample_km = km * frac
+            sample_x = curr_x + (dx / dist) * sample_km
+            sample_y = curr_y + (dy / dist) * sample_km
+            cell_terrain = _terrain_at(grid, sample_x, sample_y)
+            if get_terrain_cost(cell_terrain, unit.mobility_class) >= IMPASSABLE_COST:
+                # Barrier encountered: clamp movement to last valid fraction
+                prev_frac = (step_i - 1) / num_checks
+                actual_km = km * prev_frac
+                break
+        
+        if actual_km < 1e-6 and km > 0:
+            # Blocked at current position by barrier
+            return
+        
+        km = actual_km
         nx = unit.position_x + (dx / dist) * km
         ny = unit.position_y + (dy / dist) * km
         unit.position_x = round(nx, 3)
@@ -349,8 +372,11 @@ class SimulationRunResult(BaseModel):
 
 def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
     """Execute a deterministic simulation run with dynamic conditional triggers."""
-    units = {u.unit_id: u.model_copy() for u in scenario.units}
-    initial_personnel = {u.unit_id: u.personnel_scenario for u in scenario.units}
+    # Canonical unit order by unit_id guarantees engine-level order invariance
+    # regardless of declaration order in scenario.units.
+    canonical_units = sorted(scenario.units, key=lambda u: u.unit_id)
+    units = {u.unit_id: u.model_copy() for u in canonical_units}
+    initial_personnel = {u.unit_id: u.personnel_scenario for u in canonical_units}
     rules = [r.model_copy() for r in scenario.if_rules]
     events: List[SimulationEvent] = []
     snapshots: List[UnitSnapshot] = []
