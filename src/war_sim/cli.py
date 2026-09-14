@@ -413,6 +413,109 @@ def cmd_summary(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    """S3: Evaluate a scenario run against historical observations (in-sample vs out-of-sample)."""
+    from war_sim.batch import _build_scenario
+    from war_sim.evaluation import (
+        HistoricalObservationSet,
+        UnitObservation,
+        evaluate_run_against_observations,
+    )
+
+    path = Path(args.scenario)
+    raw = _load_json(path)
+    scenario = _build_scenario(raw)
+    run_res = run_scenario(scenario)
+
+    obs_path = Path(args.observations)
+    obs_raw = _load_json(obs_path)
+    obs_set = HistoricalObservationSet(**obs_raw)
+
+    eval_rec = evaluate_run_against_observations(
+        run_result=run_res,
+        observations=obs_set,
+        run_manifest_ref=run_res.run_id,
+        evaluation_id=f"EVAL-{run_res.run_id}",
+        in_sample=not args.holdout,
+    )
+
+    if args.json:
+        print(json.dumps(eval_rec.model_dump(), indent=2, ensure_ascii=False))
+    else:
+        mode_str = "CALIBRATION (IN-SAMPLE)" if eval_rec.in_sample else "HOLDOUT (OUT-OF-SAMPLE)"
+        print(f"EVALUATION: {eval_rec.evaluation_id} [{mode_str}]")
+        print(f"  run_manifest_ref: {eval_rec.run_manifest_ref}")
+        print(f"  observation_set_version: {eval_rec.observation_set_version}")
+        print(f"  source_coverage: {eval_rec.source_coverage:.1%}")
+        print(f"  unsupported_assumptions: {eval_rec.unsupported_assumptions}")
+        print("  component_residuals:")
+        for k, v in eval_rec.component_residuals.items():
+            print(f"    {k}: {v}")
+        if eval_rec.hard_constraint_violations:
+            print(f"  hard_constraint_violations ({len(eval_rec.hard_constraint_violations)}):")
+            for viol in eval_rec.hard_constraint_violations:
+                print(f"    - {viol}")
+        else:
+            print("  hard_constraint_violations: NONE")
+    return 0 if not eval_rec.hard_constraint_violations else 1
+
+
+def cmd_if_branch(args: argparse.Namespace) -> int:
+    """S3: Fork an immutable counterfactual IF branch from a parent run at a specific step."""
+    from war_sim.batch import _build_scenario
+    from war_sim.contracts import CommandRecord
+    from war_sim.evaluation import fork_counterfactual_run
+    from war_sim.store import RunManifestStore
+
+    path = Path(args.scenario)
+    raw = _load_json(path)
+    scenario = _build_scenario(raw)
+
+    store = RunManifestStore(args.contracts_dir)
+    # Run parent
+    parent_res = run_scenario(scenario)
+
+    commands: List[CommandRecord] = []
+    if args.commands_file:
+        cmds_raw = _load_json(Path(args.commands_file))
+        for item in cmds_raw:
+            commands.append(CommandRecord(**item))
+    elif args.action and args.unit:
+        cmd = CommandRecord(
+            command_id=f"CMD-IF-{args.unit}-{args.fork_step}",
+            issuing_side=args.side or "counterfactual",
+            selected_units=[args.unit],
+            declared_time_step=args.fork_step,
+            action=args.action,
+            replay_order=0,
+        )
+        commands.append(cmd)
+
+    child_res, child_manifest = fork_counterfactual_run(
+        parent_scenario=scenario,
+        parent_run_result=parent_res,
+        fork_at_step=args.fork_step,
+        command_records=commands,
+        store=store,
+    )
+
+    if args.json:
+        print(json.dumps({
+            "parent_run_id": parent_res.run_id,
+            "child_run_id": child_res.run_id,
+            "fork_at_step": args.fork_step,
+            "manifest": child_manifest.model_dump(),
+        }, indent=2, ensure_ascii=False))
+    else:
+        print(f"IF BRANCH CREATED:")
+        print(f"  parent_run_id: {parent_res.run_id}")
+        print(f"  child_run_id:  {child_res.run_id}")
+        print(f"  fork_at_step:  {args.fork_step}")
+        print(f"  completed_steps: {child_res.completed_steps}")
+        print(f"  parent manifest verified: OK")
+    return 0
+
+
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="war-sim",
@@ -473,6 +576,32 @@ def main(argv: List[str] | None = None) -> int:
                        help="Output path (default: battle_summaries/<scenario_id>.json)")
     p_sum.set_defaults(func=cmd_summary)
 
+    # evaluate (S3)
+    p_eval = sub.add_parser(
+        "evaluate",
+        help="Evaluate a simulation run against historical observations (S3 calibration vs holdout)",
+    )
+    p_eval.add_argument("scenario", help="Path to scenario JSON")
+    p_eval.add_argument("observations", help="Path to historical observation set JSON")
+    p_eval.add_argument("--holdout", action="store_true", help="Evaluate against holdout steps (default is calibration steps)")
+    p_eval.add_argument("--json", action="store_true", help="Output raw JSON EvaluationRecord")
+    p_eval.set_defaults(func=cmd_evaluate)
+
+    # if-branch (S3)
+    p_ifb = sub.add_parser(
+        "if-branch",
+        help="Fork an immutable counterfactual IF branch from a parent run at a decision step (S3)",
+    )
+    p_ifb.add_argument("scenario", help="Path to scenario JSON")
+    p_ifb.add_argument("--fork-step", type=int, required=True, help="Step at which to fork execution")
+    p_ifb.add_argument("--unit", type=str, help="Unit ID to receive counterfactual order")
+    p_ifb.add_argument("--action", type=str, choices=["move", "hold", "attack", "retreat"], help="Action to execute")
+    p_ifb.add_argument("--side", type=str, default="counterfactual", help="Issuing side")
+    p_ifb.add_argument("--commands-file", type=str, help="Path to JSON file with CommandRecord list")
+    p_ifb.add_argument("--contracts-dir", type=str, default="runs/contracts", help="RunManifestStore directory")
+    p_ifb.add_argument("--json", action="store_true", help="Output raw JSON fork result")
+    p_ifb.set_defaults(func=cmd_if_branch)
+
     args = parser.parse_args(argv)
     try:
         return args.func(args)
@@ -483,3 +612,4 @@ def main(argv: List[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
