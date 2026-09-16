@@ -9,7 +9,7 @@ on:
 jobs:
   s4-gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,8 +17,14 @@ jobs:
           python-version: '3.12'
           cache: pip
       - name: Install
-        run: python -m pip install -e '.[dev]'
+        run: |
+          python -m pip install -e '.[dev]'
+          python -m pip install playwright
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
       - name: S4 core tests
         run: python -m pytest tests/unit/test_playable_s4.py -q
       - name: S4 API integration tests
         run: python -m pytest tests/integration/test_playable_server_s4.py -q
+      - name: S4 browser functional review
+        run: python -m pytest tests/browser/test_s4_playable_browser.py -q
