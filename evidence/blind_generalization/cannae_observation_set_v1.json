@@ -1,0 +1,36 @@
+{
+  "observation_set_version": "CANNAE-BLIND-OBS-V1-FROZEN",
+  "scenario_id": "SCN-CANNAE-216-BLIND-V1",
+  "calibration_steps": [],
+  "holdout_steps": [12],
+  "observations": [
+    {
+      "unit_id": "UNIT-ROME-INF",
+      "step": 12,
+      "expected_status": "routed",
+      "source_claim_ids": ["CLM-CANNAE-POLY-ROMAN-DEFEAT"]
+    },
+    {
+      "unit_id": "UNIT-ROME-CAV",
+      "step": 12,
+      "expected_status": "routed",
+      "source_claim_ids": ["CLM-CANNAE-POLY-ROMAN-DEFEAT", "CLM-CANNAE-LIVY-ROMAN-CAVALRY-ROUT"]
+    },
+    {
+      "unit_id": "UNIT-CARTHAGE-INF",
+      "step": 12,
+      "expected_status": "active",
+      "source_claim_ids": ["CLM-CANNAE-POLY-CARTHAGE-ACTIVE"]
+    },
+    {
+      "unit_id": "UNIT-CARTHAGE-CAV",
+      "step": 12,
+      "expected_status": "active",
+      "source_claim_ids": ["CLM-CANNAE-POLY-CARTHAGE-ACTIVE"]
+    }
+  ],
+  "hard_constraints": [],
+  "unsupported_assumptions": 5,
+  "total_claims_count": 4,
+  "covered_claims_count": 4
+}
