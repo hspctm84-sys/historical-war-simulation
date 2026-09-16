@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from war_sim.store import RunManifestStore
-from war_sim.video import VideoRenderConfig, render_comparison_video
+from war_sim.video import VideoRenderConfig
+from war_sim.video_encode import render_comparison_video
 
 
 def _unit(unit_id: str, side: str, x: float, y: float, *, source: str, assumption: str) -> dict:
