@@ -9,17 +9,23 @@ on:
 jobs:
   s6-gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
       - name: Install
-        run: python -m pip install -e '.[dev]' playwright
+        run: python -m pip install -e '.[dev,gis]' playwright
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
+      - name: Prepare evidence directory
+        run: mkdir -p build/s6_gate_evidence
       - name: S6 campaign core tests
         run: python -m pytest tests/unit/test_campaign_s6.py -q
       - name: S6 campaign bridge tests
@@ -28,7 +34,100 @@ jobs:
         run: python -m pytest tests/integration/test_campaign_server_s6.py -q
       - name: S6 synthetic fixture tests
         run: python -m pytest tests/integration/test_campaign_fixture_s6.py -q
-      - name: S6 durable gate builder test
+      - name: S6 durable gate builder integration
         run: python -m pytest tests/integration/test_s6_gate_builder.py -q
-      - name: S6 Chromium functional gate
+      - name: S6 Chromium functional review
+        env:
+          S6_BROWSER_EVIDENCE_PATH: build/s6_gate_evidence/browser_review.json
         run: python -m pytest tests/browser/test_s6_campaign_browser.py -q
+      - name: Build exact S6 gate evidence
+        run: |
+          python scripts/build_s6_gate_evidence.py \
+            --repo-root . \
+            --out build/s6_gate_evidence \
+            --browser-receipt build/s6_gate_evidence/browser_review.json \
+            > build/s6_gate_stdout.json
+      - name: Full S0-S6 regression
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest tests -q | tee build/s6_full_pytest.txt
+      - name: Batch determinism and GIS regression
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m war_sim.cli batch --json | tee build/s6_batch_report.json
+      - name: Verify exact HEAD, limits, batch, and public boundary
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          receipt = json.loads(Path('build/s6_gate_evidence/gate_receipt.json').read_text(encoding='utf-8'))
+          assert receipt['head_sha'] == os.environ['GITHUB_SHA'], (receipt['head_sha'], os.environ['GITHUB_SHA'])
+          assert receipt['campaign_battle_responsibilities_separate'] is True
+          assert receipt['authoritative_battle_validation'] is True
+          assert receipt['canonical_battle_unchanged'] is True
+          assert receipt['session_isolation'] is True
+          assert receipt['invalid_action_preserves_state'] is True
+          assert receipt['evidence_class'] == 'synthetic_validation'
+          assert receipt['synthetic_campaign_not_historical'] is True
+          assert receipt['public_phase'] == 'A-local-preparation-only'
+          assert receipt['public_deployment_started'] is False
+          assert receipt['public_release_approved'] is False
+
+          limits = receipt['limits']
+          assert limits == {
+              'request_body_max_bytes': 65536,
+              'max_active_sessions': 32,
+              'max_locations': 64,
+              'max_routes': 256,
+              'max_formations': 128,
+              'max_campaign_actions': 256,
+              'max_identifier_length': 128,
+              'upload_endpoint_enabled': False,
+              'loopback_only': True,
+          }
+          checks = receipt['resource_limit_checks']
+          assert checks['oversized_request_rejected_before_mutation'] is True
+          assert checks['upload_endpoint_absent'] is True
+          assert checks['non_loopback_binding_rejected'] is True
+          assert checks['registry_capacity_rejected_without_eviction'] is True
+          assert checks['campaign_action_cap_rejected_without_mutation'] is True
+          assert checks['identifier_overflow_rejected'] is True
+
+          browser = receipt['browser_review']
+          assert browser['passed'] is True
+          assert browser['head_sha'] == os.environ['GITHUB_SHA']
+          assert browser['session_ids_distinct'] is True
+          assert browser['second_session_identity_unchanged'] is True
+          assert browser['synthetic_label_visible'] is True
+          assert browser['battle_epistemic_label_visible'] is True
+
+          batch = json.loads(Path('build/s6_batch_report.json').read_text(encoding='utf-8'))
+          summary = batch['batch_summary']
+          total = summary['total_scenarios']
+          assert total > 0
+          assert summary['successful'] == total
+          assert summary['failed'] == 0
+          assert batch['determinism']['checked'] == total
+          assert batch['determinism']['all_deterministic'] is True
+          assert batch['gis_export']['checked'] == total
+          assert batch['gis_export']['all_ok'] is True
+          print(json.dumps({'gate': receipt, 'batch_summary': summary}, indent=2, ensure_ascii=False))
+          PY
+      - name: Seal artifact file digests
+        run: |
+          find build/s6_gate_evidence -type f ! -name 'ARTIFACT_SHA256SUMS.txt' -print0 | sort -z | xargs -0 sha256sum > build/s6_gate_evidence/ARTIFACT_SHA256SUMS.txt
+          sha256sum build/s6_batch_report.json build/s6_full_pytest.txt build/s6_gate_stdout.json >> build/s6_gate_evidence/ARTIFACT_SHA256SUMS.txt
+      - name: Upload S6 evidence artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: s6-gate-evidence-${{ github.sha }}
+          path: |
+            build/s6_gate_evidence
+            build/s6_batch_report.json
+            build/s6_full_pytest.txt
+            build/s6_gate_stdout.json
+          retention-days: 30
+          if-no-files-found: error
