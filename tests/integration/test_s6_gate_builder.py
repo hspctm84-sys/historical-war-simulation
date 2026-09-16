@@ -56,6 +56,8 @@ def test_s6_gate_builder_seals_local_campaign_public_boundary(tmp_path: Path):
     receipt = json.loads((out / "gate_receipt.json").read_text(encoding="utf-8"))
     assert receipt["stage"] == "S6"
     assert receipt["head_sha"] == "TEST-S6-HEAD"
+    assert len(receipt["tree_sha"]) == 40
+    assert all(char in "0123456789abcdef" for char in receipt["tree_sha"])
     assert receipt["campaign_battle_responsibilities_separate"] is True
     assert receipt["authoritative_battle_validation"] is True
     assert receipt["canonical_battle_unchanged"] is True
