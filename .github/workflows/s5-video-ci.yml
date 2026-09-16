@@ -26,3 +26,5 @@ jobs:
         run: python -m pytest tests/unit/test_s5_video.py -q
       - name: S5 FFmpeg integration tests
         run: python -m pytest tests/integration/test_s5_video_ffmpeg.py -q
+      - name: S5 Guju evidence builder integration
+        run: python -m pytest tests/integration/test_s5_gate_builder.py -q
