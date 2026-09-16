@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import threading
 from pathlib import Path
 
@@ -95,9 +97,43 @@ def test_full_s4_browser_flow_and_second_battle_reset(live_url):
         assert "0 /" in page.get_by_test_id("step").inner_text()
         assert page.get_by_test_id("command-count").inner_text() == "0"
         assert "HANSAN" in page.get_by_test_id("scenario-id").inner_text()
+        hansan_identity = page.get_by_test_id("state-identity").inner_text()
 
         # Explicit epistemic label is a functional requirement: this UI is not
         # allowed to present an IF/reconstruction state as historical truth.
         label = page.get_by_test_id("mode-label").inner_text().lower()
         assert "reconstruction" in label and "not historical truth" in label
+
+        evidence_path = os.environ.get("S4_BROWSER_EVIDENCE_PATH")
+        if evidence_path:
+            evidence = Path(evidence_path)
+            evidence.parent.mkdir(parents=True, exist_ok=True)
+            screenshot = evidence.with_name("browser_final_hansan.png")
+            page.screenshot(path=str(screenshot), full_page=True)
+            evidence.write_text(
+                json.dumps(
+                    {
+                        "stage": "S4",
+                        "review": "headless Chromium functional browser flow",
+                        "head_sha": os.environ.get("GITHUB_SHA", "UNKNOWN"),
+                        "passed": True,
+                        "actions_exercised": ["move", "attack", "hold", "retreat"],
+                        "save_resume_identity_match": True,
+                        "baseline_compare_rendered": True,
+                        "second_battle": "hansan",
+                        "stale_guju_units_absent": True,
+                        "command_count_after_switch": 0,
+                        "step_after_switch": 0,
+                        "saved_guju_identity": saved_identity,
+                        "hansan_identity": hansan_identity,
+                        "epistemic_label": label,
+                        "screenshot": screenshot.name,
+                    },
+                    indent=2,
+                    sort_keys=True,
+                    ensure_ascii=False,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
         browser.close()
