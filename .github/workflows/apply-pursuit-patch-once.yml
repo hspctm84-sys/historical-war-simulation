@@ -32,3 +32,4 @@ jobs:
           git add src/war_sim/engine.py viewer/index.html
           git commit -m 'feat(engine): add generic pursuit attrition'
           git push origin HEAD:post-s6-pursuit-red-20260917
+# trigger revision 2
