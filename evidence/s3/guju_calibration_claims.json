@@ -1,0 +1,31 @@
+{
+  "artifact_version": "s3.reviewed_claim_supplement.v1",
+  "source_registry_ref": "evidence/s3/guju_reviewed_sources.json",
+  "reviewed_at": "2026-09-16",
+  "reviewer": "ChatGPT supervisor",
+  "claims": [
+    {
+      "claim_id": "CLAIM-GUJU-1019-KHITAN-INVASION-STRENGTH-KS94-001",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-GORYEOSA-94-GANGGAMCHAN-NIKH-V1",
+      "locator": "『고려사』 권94 강감찬; 顯宗九年 契丹 invasion opening",
+      "original_passage": "契丹蕭遜寧來侵, 兵號十萬.",
+      "language": "lzh",
+      "translation": "거란 소손녕이 침입하였는데 병력은 10만이라 하였다.",
+      "translation_reviewer": "ChatGPT supervisor 2026-09-16",
+      "time": null,
+      "locations": [],
+      "quantities": [
+        {
+          "value": 100000,
+          "unit": "persons",
+          "class": "reported_invasion_strength",
+          "source_qualifier": "號",
+          "note": "Reported/nominal strength; comparison target, not proof of exact headcount."
+        }
+      ],
+      "contradictions_with": [],
+      "notes": "Suitable for calibration because the scenario's Khitan main force represents the nominal invasion force; uncertainty of 號 is preserved in interpretation."
+    }
+  ]
+}
