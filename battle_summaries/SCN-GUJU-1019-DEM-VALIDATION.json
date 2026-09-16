@@ -39,8 +39,8 @@
     "winner": "goryeo"
   },
   "outcome_method": "retreat-order heuristic; objectives, orderly withdrawal and historical victory are not validated",
-  "run_hash": "a9160dc91dc19e1b6d75ceb9bccc4c206c747ac8814b517e6f3b186a0042002a",
-  "run_id": "RUN-SCN-GUJU-1019-DEM-VALIDATION-a9160dc91dc1",
+  "run_hash": "ead7f5ea2d01a8e46ab69bfc16eb8fe927095106b96ac81de46187dcffabba27",
+  "run_id": "RUN-SCN-GUJU-1019-DEM-VALIDATION-ead7f5ea2d01",
   "schema": "battle_summary.v1",
   "sides": {
     "goryeo": {
@@ -52,32 +52,12 @@
       "units": [
         {
           "assumption_ids": [
-            "ASSUMP-GUJU-DEM-POS-01"
-          ],
-          "final_morale": 0.936,
-          "final_order": "attack",
-          "location": "Guju (Kusong basin, Kuryong river plain)",
-          "loss_rate": 0.0288,
-          "losses": 4321,
-          "mobility_class": "heavy_infantry",
-          "personnel_final": 145679,
-          "personnel_initial": 150000,
-          "personnel_range": [
-            100000,
-            208000
-          ],
-          "provenance_ids": [
-            "SRC-GORYEOSA-GANGGAMCHAN-01"
-          ],
-          "routed": false,
-          "unit_id": "UNIT-GORYEO-MAIN-GANG"
-        },
-        {
-          "assumption_ids": [
             "ASSUMP-GUJU-DEM-POS-02"
           ],
+          "captured": 0,
           "final_morale": 1.0,
           "final_order": "attack",
+          "killed": 0,
           "location": "Western hills (flank approach)",
           "loss_rate": 0.0,
           "losses": 0,
@@ -92,7 +72,37 @@
             "SRC-GORYEOSA-KIMZONGHYEON-01"
           ],
           "routed": false,
-          "unit_id": "UNIT-GORYEO-CAV-KIM"
+          "routed_personnel": 0,
+          "surrendered": false,
+          "unit_id": "UNIT-GORYEO-CAV-KIM",
+          "wounded": 0
+        },
+        {
+          "assumption_ids": [
+            "ASSUMP-GUJU-DEM-POS-01"
+          ],
+          "captured": 432,
+          "final_morale": 0.936,
+          "final_order": "attack",
+          "killed": 1296,
+          "location": "Guju (Kusong basin, Kuryong river plain)",
+          "loss_rate": 0.0288,
+          "losses": 4321,
+          "mobility_class": "heavy_infantry",
+          "personnel_final": 145679,
+          "personnel_initial": 150000,
+          "personnel_range": [
+            100000,
+            208000
+          ],
+          "provenance_ids": [
+            "SRC-GORYEOSA-GANGGAMCHAN-01"
+          ],
+          "routed": false,
+          "routed_personnel": 433,
+          "surrendered": false,
+          "unit_id": "UNIT-GORYEO-MAIN-GANG",
+          "wounded": 2160
         }
       ]
     },
@@ -107,8 +117,10 @@
           "assumption_ids": [
             "ASSUMP-GUJU-DEM-POS-03"
           ],
+          "captured": 4998,
           "final_morale": 0.0,
           "final_order": "retreat",
+          "killed": 14995,
           "location": "Retreating column north of Gaegyeong axis",
           "loss_rate": 0.4998,
           "losses": 49984,
@@ -123,7 +135,10 @@
             "SRC-LIAOSHI-XIAOPAIYA-01"
           ],
           "routed": true,
-          "unit_id": "UNIT-LIAO-KHITAN-MAIN"
+          "routed_personnel": 4999,
+          "surrendered": false,
+          "unit_id": "UNIT-LIAO-KHITAN-MAIN",
+          "wounded": 24992
         }
       ]
     }
