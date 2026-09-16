@@ -1,0 +1,156 @@
+{
+  "artifact_version": "blind_generalization.reviewed_sources.v1",
+  "battle_id": "CANNAE-216-BCE",
+  "freeze_policy": "No Cannae observation may be used to tune core model constants or mechanics.",
+  "source_versions": [
+    {
+      "version_id": "SV-CANNAE-POLYBIUS-PERSEUS-SHUCKBURGH-1889-V1",
+      "source_title": "Polybius, Histories, Book III",
+      "edition": "Evelyn S. Shuckburgh trans., Macmillan, 1889; Perseus electronic text Perseus:text:1999.01.0234",
+      "publication_date": "1889",
+      "locator": "Book 3, chapters 107, 113-117",
+      "stable_url": "https://www.perseus.tufts.edu/hopper/text?doc=Perseus%3Atext%3A1999.01.0234%3Abook%3D3%3Achapter%3D117",
+      "raw_sha256": null,
+      "rights_status": "licensed:CC-BY-SA-3.0-US",
+      "rights_basis": "Perseus electronic-text page explicitly states Creative Commons Attribution-ShareAlike 3.0 United States License.",
+      "rights_dedication_ref": null,
+      "attribution_requirement": "Attribution and ShareAlike under CC BY-SA 3.0 US; retain Perseus/translator attribution.",
+      "verification_state": "reviewed",
+      "reviewer": "blind-generalization source review 2026-09-16",
+      "notes": "Reviewed at chapter level. CTS work: urn:cts:greekLit:tlg0543.tlg001.perseus-eng1. Raw artifact bytes were not archived, so raw_sha256 remains UNKNOWN/null rather than inferred."
+    },
+    {
+      "version_id": "SV-CANNAE-LIVY-PERSEUS-ROBERTS-1912-V1",
+      "source_title": "Titus Livius (Livy), The History of Rome, Book XXII",
+      "edition": "Rev. Canon Roberts trans., E. P. Dutton, 1912; Perseus electronic text Perseus:text:1999.02.0144",
+      "publication_date": "1912",
+      "locator": "Book 22, chapters 44, 46-49, 51",
+      "stable_url": "https://www.perseus.tufts.edu/hopper/text?doc=Perseus%3Atext%3A1999.02.0144%3Abook%3D22%3Achapter%3D44",
+      "raw_sha256": null,
+      "rights_status": "licensed:CC-BY-SA-3.0-US",
+      "rights_basis": "Perseus Roberts electronic-text pages explicitly state Creative Commons Attribution-ShareAlike 3.0 United States License.",
+      "rights_dedication_ref": null,
+      "attribution_requirement": "Attribution and ShareAlike under CC BY-SA 3.0 US; retain Perseus/translator attribution.",
+      "verification_state": "reviewed",
+      "reviewer": "blind-generalization source review 2026-09-16",
+      "notes": "Reviewed at chapter level. Raw artifact bytes were not archived, so raw_sha256 remains UNKNOWN/null rather than inferred."
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "CLM-CANNAE-POLY-FORCES-ROME",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-CANNAE-POLYBIUS-PERSEUS-SHUCKBURGH-1889-V1",
+      "locator": "Polybius 3.107 and 3.113",
+      "original_passage": "",
+      "language": "en",
+      "translation": "Polybius reports roughly eighty thousand Roman infantry and a little over six thousand cavalry for the Cannae operation.",
+      "translation_reviewer": "blind-generalization source review 2026-09-16",
+      "quantities": [
+        {"side": "Rome", "class": "infantry", "value": 80000, "qualifier": "approximately"},
+        {"side": "Rome", "class": "cavalry", "value": 6000, "qualifier": "slightly more than; frozen scenario uses 6000"}
+      ],
+      "contradictions_with": [],
+      "notes": "Construction input only; not a held-out outcome target. Approximate source wording is preserved in qualifier."
+    },
+    {
+      "claim_id": "CLM-CANNAE-POLY-FORCES-CARTHAGE",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-CANNAE-POLYBIUS-PERSEUS-SHUCKBURGH-1889-V1",
+      "locator": "Polybius 3.114",
+      "original_passage": "",
+      "language": "en",
+      "translation": "Polybius reports Hannibal's force as roughly forty thousand infantry and ten thousand cavalry.",
+      "translation_reviewer": "blind-generalization source review 2026-09-16",
+      "quantities": [
+        {"side": "Carthage", "class": "infantry", "value": 40000, "qualifier": "approximately"},
+        {"side": "Carthage", "class": "cavalry", "value": 10000, "qualifier": "approximately"}
+      ],
+      "contradictions_with": [],
+      "notes": "Construction input only; not a held-out outcome target."
+    },
+    {
+      "claim_id": "CLM-CANNAE-LIVY-TERRAIN-CAVALRY",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-CANNAE-LIVY-PERSEUS-ROBERTS-1912-V1",
+      "locator": "Livy 22.44 and 22.47",
+      "original_passage": "",
+      "language": "en",
+      "translation": "Livy describes the selected ground as favorable to cavalry and the river as constraining one cavalry engagement.",
+      "translation_reviewer": "blind-generalization source review 2026-09-16",
+      "quantities": [],
+      "contradictions_with": [],
+      "notes": "Used only to justify a synthetic flat topology with an explicit river-edge barrier. Grid coordinates are model assumptions, not a historical georeference."
+    },
+    {
+      "claim_id": "CLM-CANNAE-POLY-ROMAN-DEFEAT",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-CANNAE-POLYBIUS-PERSEUS-SHUCKBURGH-1889-V1",
+      "locator": "Polybius 3.116-3.117",
+      "original_passage": "",
+      "language": "en",
+      "translation": "Polybius describes Roman cavalry collapse, encirclement, and a decisive Roman defeat while Hannibal's army holds the field.",
+      "translation_reviewer": "blind-generalization source review 2026-09-16",
+      "quantities": [],
+      "contradictions_with": [],
+      "notes": "HELD-OUT outcome evidence. Never used to set scenario morale, readiness, thresholds, rules, or engine constants."
+    },
+    {
+      "claim_id": "CLM-CANNAE-LIVY-ROMAN-CAVALRY-ROUT",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-CANNAE-LIVY-PERSEUS-ROBERTS-1912-V1",
+      "locator": "Livy 22.47-22.48",
+      "original_passage": "",
+      "language": "en",
+      "translation": "Livy reports the Roman cavalry being repulsed and fleeing before the battle closes around the Roman infantry.",
+      "translation_reviewer": "blind-generalization source review 2026-09-16",
+      "quantities": [],
+      "contradictions_with": [],
+      "notes": "HELD-OUT sequence/outcome evidence."
+    },
+    {
+      "claim_id": "CLM-CANNAE-POLY-CARTHAGE-ACTIVE",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-CANNAE-POLYBIUS-PERSEUS-SHUCKBURGH-1889-V1",
+      "locator": "Polybius 3.117",
+      "original_passage": "",
+      "language": "en",
+      "translation": "Polybius reports Hannibal's army as the victorious force with losses far below the Roman losses.",
+      "translation_reviewer": "blind-generalization source review 2026-09-16",
+      "quantities": [],
+      "contradictions_with": [],
+      "notes": "HELD-OUT status evidence only."
+    },
+    {
+      "claim_id": "CLM-CANNAE-POLY-ROMAN-LOSSES",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-CANNAE-POLYBIUS-PERSEUS-SHUCKBURGH-1889-V1",
+      "locator": "Polybius 3.117",
+      "original_passage": "",
+      "language": "en",
+      "translation": "Polybius gives a very high Roman death total and separately reports escapes and prisoners after Cannae.",
+      "translation_reviewer": "blind-generalization source review 2026-09-16",
+      "quantities": [
+        {"side": "Rome", "class": "soldiers_killed", "value": 70000, "qualifier": "Polybius report; do not merge with Livy"}
+      ],
+      "contradictions_with": ["CLM-CANNAE-LIVY-ROMAN-LOSSES"],
+      "notes": "HELD-OUT quantitative claim; retained independently because ancient accounts conflict."
+    },
+    {
+      "claim_id": "CLM-CANNAE-LIVY-ROMAN-LOSSES",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-CANNAE-LIVY-PERSEUS-ROBERTS-1912-V1",
+      "locator": "Livy 22.49",
+      "original_passage": "",
+      "language": "en",
+      "translation": "Livy reports 45,500 Roman infantry and 2,700 cavalry killed, alongside separate prisoner and survivor figures.",
+      "translation_reviewer": "blind-generalization source review 2026-09-16",
+      "quantities": [
+        {"side": "Rome", "class": "infantry_killed", "value": 45500, "qualifier": "Livy report"},
+        {"side": "Rome", "class": "cavalry_killed", "value": 2700, "qualifier": "Livy report"}
+      ],
+      "contradictions_with": ["CLM-CANNAE-POLY-ROMAN-LOSSES"],
+      "notes": "HELD-OUT quantitative claim; retained independently rather than averaged with Polybius."
+    }
+  ]
+}
