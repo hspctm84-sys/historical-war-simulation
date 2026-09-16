@@ -194,11 +194,11 @@ def _status_matches(unit: UnitState, expected: str) -> bool:
     if expected == "surrendered":
         return bool(getattr(unit, "surrendered", False))
     if expected == "routed":
-        return bool(
-            getattr(unit, "casualties_routed", 0) > 0
-            or unit.current_order == "retreat"
-            or unit.morale < 0.4
-        )
+        # casualties_routed counts individual personnel assigned to the
+        # routed/dispersed casualty partition; it does not mean that the
+        # surviving formation itself has routed. Unit-level rout requires
+        # an actual retreat state or morale collapse.
+        return bool(unit.current_order == "retreat" or unit.morale < 0.4)
     if expected == "active":
         return bool(
             unit.personnel_scenario > 0
