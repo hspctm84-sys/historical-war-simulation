@@ -32,3 +32,4 @@ jobs:
           git add viewer/index.html battle_summaries/SCN-GUJU-1019-DEM-VALIDATION.json
           git commit -m 'chore(pursuit): refresh canonical Guju outputs'
           git push origin HEAD:post-s6-pursuit-red-20260917
+# trigger
