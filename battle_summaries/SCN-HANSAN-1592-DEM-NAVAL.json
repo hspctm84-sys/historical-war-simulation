@@ -9,8 +9,8 @@
   },
   "key_events": [
     {
-      "attacker_losses": 422,
-      "defender_losses": 920,
+      "attacker_losses": 1437,
+      "defender_losses": 270,
       "kind": "combat",
       "location": "(25.0, 40.0) [sea]",
       "step": 1,
@@ -37,40 +37,40 @@
       "step": 2
     },
     {
-      "attacker_losses": 71,
-      "defender_losses": 3048,
+      "attacker_losses": 2737,
+      "defender_losses": 28,
       "kind": "combat",
-      "location": "(25.0, 40.0) [sea]",
+      "location": "(25.0, 43.0) [sea]",
       "step": 2,
       "winner_side": "joseon"
     },
     {
-      "attacker_losses": 17,
-      "defender_losses": 1219,
+      "attacker_losses": 1095,
+      "defender_losses": 8,
       "kind": "combat",
       "location": "(25.0, 43.0) [sea]",
       "step": 3,
       "winner_side": "joseon"
     },
     {
-      "attacker_losses": 3,
-      "defender_losses": 487,
+      "attacker_losses": 438,
+      "defender_losses": 1,
       "kind": "combat",
       "location": "(25.0, 43.0) [sea]",
       "step": 4,
       "winner_side": "joseon"
     },
     {
-      "attacker_losses": 0,
-      "defender_losses": 195,
+      "attacker_losses": 175,
+      "defender_losses": 0,
       "kind": "combat",
       "location": "(25.0, 43.0) [sea]",
       "step": 5,
       "winner_side": "joseon"
     },
     {
-      "attacker_losses": 0,
-      "defender_losses": 78,
+      "attacker_losses": 70,
+      "defender_losses": 0,
       "kind": "combat",
       "location": "(25.0, 43.0) [sea]",
       "step": 6,
@@ -84,14 +84,14 @@
     "winner": "joseon"
   },
   "outcome_method": "retreat-order heuristic; objectives, orderly withdrawal and historical victory are not validated",
-  "run_hash": "9a9fe160d929d19e68d202e24108d6ee643f4fa1c6f91cb440d71ac2dc8c3462",
-  "run_id": "RUN-SCN-HANSAN-1592-DEM-NAVAL-9a9fe160d929",
+  "run_hash": "cbb3af51c3c832724cd3dd948885ce5b415a4f3ebaab97f4379f8d059ea1642a",
+  "run_id": "RUN-SCN-HANSAN-1592-DEM-NAVAL-cbb3af51c3c8",
   "schema": "battle_summary.v1",
   "sides": {
     "japan": {
-      "loss_rate": 0.9912,
-      "losses": 5947,
-      "personnel_final": 53,
+      "loss_rate": 0.992,
+      "losses": 5952,
+      "personnel_final": 48,
       "personnel_initial": 6000,
       "routed": true,
       "units": [
@@ -99,13 +99,15 @@
           "assumption_ids": [
             "ASSUMP-HANSAN-DEM-POS-02"
           ],
+          "captured": 1045,
           "final_morale": 0.0,
           "final_order": "retreat",
+          "killed": 2009,
           "location": "North of Hansando (lured out of Gadeokdo bay per Nanjung Ilgi)",
-          "loss_rate": 0.9912,
-          "losses": 5947,
+          "loss_rate": 0.992,
+          "losses": 5952,
           "mobility_class": "warship",
-          "personnel_final": 53,
+          "personnel_final": 48,
           "personnel_initial": 6000,
           "personnel_range": [
             4000,
@@ -116,14 +118,17 @@
             "SRC-SILLOK-159207"
           ],
           "routed": true,
-          "unit_id": "UNIT-JAPAN-WAKIZAKA-FLEET"
+          "routed_personnel": 1054,
+          "surrendered": false,
+          "unit_id": "UNIT-JAPAN-WAKIZAKA-FLEET",
+          "wounded": 1844
         }
       ]
     },
     "joseon": {
-      "loss_rate": 0.114,
-      "losses": 513,
-      "personnel_final": 3987,
+      "loss_rate": 0.0682,
+      "losses": 307,
+      "personnel_final": 4193,
       "personnel_initial": 4500,
       "routed": false,
       "units": [
@@ -131,13 +136,15 @@
           "assumption_ids": [
             "ASSUMP-HANSAN-DEM-POS-01"
           ],
-          "final_morale": 0.922,
+          "captured": 29,
+          "final_morale": 0.946,
           "final_order": "attack",
+          "killed": 91,
           "location": "South of Hansando (open water, ambush after feigned retreat)",
-          "loss_rate": 0.114,
-          "losses": 513,
+          "loss_rate": 0.0682,
+          "losses": 307,
           "mobility_class": "warship",
-          "personnel_final": 3987,
+          "personnel_final": 4193,
           "personnel_initial": 4500,
           "personnel_range": [
             3000,
@@ -148,7 +155,10 @@
             "SRC-IMJIN-JANGCHO-HANSAN"
           ],
           "routed": false,
-          "unit_id": "UNIT-JOSEON-COMBINED-NAVY"
+          "routed_personnel": 34,
+          "surrendered": false,
+          "unit_id": "UNIT-JOSEON-COMBINED-NAVY",
+          "wounded": 153
         }
       ]
     }
