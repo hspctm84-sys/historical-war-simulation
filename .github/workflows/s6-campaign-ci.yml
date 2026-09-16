@@ -28,5 +28,7 @@ jobs:
         run: python -m pytest tests/integration/test_campaign_server_s6.py -q
       - name: S6 synthetic fixture tests
         run: python -m pytest tests/integration/test_campaign_fixture_s6.py -q
+      - name: S6 durable gate builder test
+        run: python -m pytest tests/integration/test_s6_gate_builder.py -q
       - name: S6 Chromium functional gate
         run: python -m pytest tests/browser/test_s6_campaign_browser.py -q
