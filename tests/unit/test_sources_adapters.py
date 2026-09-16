@@ -17,6 +17,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
+from war_sim.provenance_registry import collect_resolvable_provenance_ids
 from war_sim.sources import (
     LocalFixtureAdapter,
     QueryResult,
@@ -110,10 +111,27 @@ class TestRegistry:
         with pytest.raises(ValueError):
             get_adapter("nope")
 
+    def test_governed_registry_is_fail_closed(self, tmp_path):
+        evidence = tmp_path / "evidence"
+        evidence.mkdir()
+        (evidence / "packet.json").write_text(json.dumps({
+            "source_versions": [
+                {"version_id": "SV-OK", "verification_state": "reviewed", "locator": "Book 1"},
+                {"version_id": "SV-NO", "verification_state": "unverified", "locator": "Book 2"},
+            ],
+            "claims": [
+                {"claim_id": "CLM-OK", "status": "reviewed_claim", "source_version_id": "SV-OK", "locator": "1.1"},
+                {"claim_id": "CLM-UNREVIEWED", "status": "text_verified", "source_version_id": "SV-OK", "locator": "1.2"},
+                {"claim_id": "CLM-BAD-VERSION", "status": "reviewed_claim", "source_version_id": "SV-NO", "locator": "2.1"},
+                {"claim_id": "CLM-MISSING", "status": "reviewed_claim", "source_version_id": "SV-MISSING", "locator": "3.1"},
+            ],
+        }), encoding="utf-8")
+        known = collect_resolvable_provenance_ids(tmp_path)
+        assert known == {"CLM-OK"}
+
     def test_scenario_provenance_ids_resolve(self):
-        """Every provenance_id used by any scenario must resolve in the fixture."""
-        ad = LocalFixtureAdapter(FIXTURE)
-        known = {r.source_id for r in ad.search("SRC-").refs}
+        """Every provenance_id used by any scenario must resolve in governed evidence."""
+        known = collect_resolvable_provenance_ids(REPO, legacy_fixture=FIXTURE)
         missing = []
         for sf in (REPO / "scenarios").rglob("*.json"):
             data = json.loads(sf.read_text(encoding="utf-8"))
