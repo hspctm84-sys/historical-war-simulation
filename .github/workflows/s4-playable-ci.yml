@@ -20,3 +20,5 @@ jobs:
         run: python -m pip install -e '.[dev]'
       - name: S4 core tests
         run: python -m pytest tests/unit/test_playable_s4.py -q
+      - name: S4 API integration tests
+        run: python -m pytest tests/integration/test_playable_server_s4.py -q
