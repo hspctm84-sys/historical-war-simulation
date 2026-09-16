@@ -597,15 +597,35 @@ const tileLayers = {
 
 tileLayers.topo.addTo(map);
 
-// Copernicus Hillshade Overlay (GLO-30 Georeferenced)
-const hillshadeBounds = [[39.7, 125.0], [40.3, 125.6]];
-const hillshadeLayer = L.imageOverlay('../data/geospatial/guju_hillshade.png', hillshadeBounds, {
+// Hillshade Overlay (Georeferenced DEM)
+function getScenarioHillshadeInfo(grid) {
+  if (typeof WarSimGeo === 'undefined' || !WarSimGeo.hasGeo(grid)) return null;
+  const bounds = WarSimGeo.gridBounds(grid);
+  const geo = grid.geo || {};
+  const image = geo.hillshade_image || grid.hillshade_image || (
+    (geo.lon_min === 125.0 && geo.lon_max === 125.6 && geo.lat_min === 39.7 && geo.lat_max === 40.3)
+      ? '../data/geospatial/guju_hillshade.png' : null
+  );
+  if (!image) return null;
+  return { image, bounds: [[bounds.south, bounds.west], [bounds.north, bounds.east]] };
+}
+
+let initialHillshade = getScenarioHillshadeInfo(scenario.grid);
+const hillshadeBounds = initialHillshade ? initialHillshade.bounds : [[39.7, 125.0], [40.3, 125.6]];
+const hillshadeUrl = initialHillshade ? initialHillshade.image : '../data/geospatial/guju_hillshade.png';
+const hillshadeLayer = L.imageOverlay(hillshadeUrl, hillshadeBounds, {
   opacity: 0.55,
   interactive: false
-}).addTo(map);
-let hillshadeVisible = true;
+});
+let hillshadeVisible = false;
+if (initialHillshade) {
+  hillshadeLayer.addTo(map);
+  hillshadeVisible = true;
+}
 
 function toggleHillshade() {
+  const info = getScenarioHillshadeInfo(scenario.grid);
+  if (!info) return;
   hillshadeVisible = !hillshadeVisible;
   const btn = document.getElementById('btnHillshade');
   if (hillshadeVisible) {
@@ -648,9 +668,27 @@ function parseUnitStates() {
   document.querySelectorAll('.commander-name').forEach((el,i) => el.textContent = sides[i]);
   document.querySelectorAll('.commander-avatar').forEach((el,i) => el.textContent = sides[i].slice(0,1).toUpperCase());
   document.getElementById('unitCountBadge').textContent = scenario.units.length + ' units';
-  const defaultTerrain = JSON.stringify(scenario.grid) === defaultGrid;
-  document.getElementById('btnHillshade').disabled = !defaultTerrain;
-  if (!defaultTerrain && hillshadeVisible) toggleHillshade();
+  const hillshadeInfo = getScenarioHillshadeInfo(scenario.grid);
+  const btnHill = document.getElementById('btnHillshade');
+  if (hillshadeInfo) {
+    hillshadeLayer.setUrl(hillshadeInfo.image);
+    hillshadeLayer.setBounds(hillshadeInfo.bounds);
+    btnHill.disabled = false;
+    if (!hillshadeVisible) {
+      hillshadeLayer.addTo(map);
+      hillshadeVisible = true;
+      btnHill.classList.add('active');
+      btnHill.innerText = '🏔️ 음영기복(DEM) ON';
+    }
+  } else {
+    btnHill.disabled = true;
+    if (hillshadeVisible) {
+      map.removeLayer(hillshadeLayer);
+      hillshadeVisible = false;
+      btnHill.classList.remove('active');
+      btnHill.innerText = '🏔️ 음영기복(DEM) OFF';
+    }
+  }
 }
 
 const overlayGroup = L.layerGroup().addTo(map);

@@ -1,0 +1,75 @@
+[
+  {
+    "candidate_id": "PLC-LTK-GONGSAN-PALGONGSAN-REVIEWED",
+    "location": {
+      "name": "공산",
+      "lon": 128.6917,
+      "lat": 35.9867,
+      "uncertainty_radius_km": 4.0,
+      "provenance": "HISTORICAL_TOPONYM_PALGONGSAN_DAEGU"
+    },
+    "source_claim_ids": [
+      "SRC-GORYEOSA-TAEJO-GONGSAN-927",
+      "SRC-SAMGUKSAGI-GYEONHWON-GONGSAN-927"
+    ],
+    "review_state": "reviewed",
+    "notes": "고려 태조 10년(927) 공산동수(公山桐藪) 전투지. 대구 팔공산(동화사/파계사 일대 계곡 및 능선) 비정."
+  },
+  {
+    "candidate_id": "PLC-LTK-GOCHANG-ANDONG-REVIEWED",
+    "location": {
+      "name": "고창",
+      "lon": 128.7294,
+      "lat": 36.5684,
+      "uncertainty_radius_km": 5.0,
+      "provenance": "HISTORICAL_TOPONYM_ANDONG_GOCHANG_BATTLE_930"
+    },
+    "source_claim_ids": [
+      "SRC-GORYEOSA-TAEJO-GOCHANG-930"
+    ],
+    "review_state": "reviewed",
+    "notes": "고려 태조 13년(930) 고창군(古昌郡, 현 경북 안동시 와룡/병산 일대 병산전투지) 비정."
+  },
+  {
+    "candidate_id": "PLC-LTK-GOCHANG-JEONBUK-REVIEWED",
+    "location": {
+      "name": "고창",
+      "lon": 126.7022,
+      "lat": 35.4358,
+      "uncertainty_radius_km": 6.0,
+      "provenance": "MODERN_TOPONYM_JEONBUK_GOCHANG_HOMONYM"
+    },
+    "source_claim_ids": [],
+    "review_state": "reviewed",
+    "notes": "전북 고창군(동음이의어). 후삼국 930년 고창전투와 무관하나 동일 한글/한자 표기 지명으로 다의성(ambiguity) 검증용."
+  },
+  {
+    "candidate_id": "PLC-LTK-ILCHEONGANG-GUMI-REVIEWED",
+    "location": {
+      "name": "일리천",
+      "lon": 128.3242,
+      "lat": 36.1425,
+      "uncertainty_radius_km": 5.0,
+      "provenance": "HISTORICAL_TOPONYM_ILCHEONGANG_GUMI_BATTLE_936"
+    },
+    "source_claim_ids": [
+      "SRC-GORYEOSA-TAEJO-ILCHEON-936",
+      "SRC-SAMGUKSAGI-SINGEOM-936"
+    ],
+    "review_state": "reviewed",
+    "notes": "고려 태조 19년(936) 후백제 신검을 격파하고 후삼국을 통일한 일리천(一利川, 현 경북 구미시 선산/낙동강 유역) 비정."
+  },
+  {
+    "candidate_id": "PLC-LTK-UNREVIEWED-SAMPLE",
+    "location": {
+      "name": "조물성",
+      "lon": 128.0,
+      "lat": 36.8,
+      "uncertainty_radius_km": 15.0,
+      "provenance": "UNVERIFIED_ESTIMATE"
+    },
+    "source_claim_ids": [],
+    "review_state": "unreviewed",
+    "notes": "조물성(曺物城) 전투 가설점 (미검토 상태로 fail-closed 검증용)."
+  }
+]
