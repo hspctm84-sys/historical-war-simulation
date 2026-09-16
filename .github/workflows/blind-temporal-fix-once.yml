@@ -1,0 +1,87 @@
+name: Blind Temporal Fix Once
+
+on:
+  push:
+    branches:
+      - 'blind-generalization-cannae-216bce-20260916'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply compatibility-safe temporal identity fix once
+        shell: python
+        run: |
+          from pathlib import Path
+
+          cli = Path('src/war_sim/cli.py')
+          text = cli.read_text(encoding='utf-8')
+          old = '''def _scenario_fingerprint(scenario: SimulationScenario) -> str:
+              """SHA-256 fingerprint of the scenario's core state (units + rules)."""
+              import hashlib as _hl
+              payload = json.dumps(
+                  [
+                      [u.model_dump() for u in scenario.units],
+                      [r.model_dump() for r in scenario.if_rules],
+                      scenario.max_steps,
+                      scenario.seed,
+                      scenario.grid,
+                  ],
+                  sort_keys=True,
+              )
+              return _hl.sha256(payload.encode("utf-8")).hexdigest()[:12]
+          '''
+          new = '''def _scenario_fingerprint(scenario: SimulationScenario) -> str:
+              """SHA-256 fingerprint of the scenario's core state (units + rules).
+
+              Preserve legacy/default ``dt_days == 1.0`` identities, while making
+              non-default temporal integration part of scenario identity.
+              """
+              import hashlib as _hl
+              identity = [
+                  [u.model_dump() for u in scenario.units],
+                  [r.model_dump() for r in scenario.if_rules],
+                  scenario.max_steps,
+                  scenario.seed,
+                  scenario.grid,
+              ]
+              if scenario.dt_days != 1.0:
+                  identity.append({"dt_days": scenario.dt_days})
+              payload = json.dumps(identity, sort_keys=True)
+              return _hl.sha256(payload.encode("utf-8")).hexdigest()[:12]
+          '''
+          if 'identity.append({"dt_days": scenario.dt_days})' not in text:
+              if old not in text:
+                  raise SystemExit('expected cli fingerprint block not found')
+              cli.write_text(text.replace(old, new, 1), encoding='utf-8')
+
+          batch = Path('src/war_sim/batch.py')
+          text = batch.read_text(encoding='utf-8')
+          old = '''        if_rules=rules,
+                  grid=data.get("grid"),
+              )'''
+          new = '''        if_rules=rules,
+                  grid=data.get("grid"),
+                  dt_days=data.get("dt_days", 1.0),
+              )'''
+          if 'dt_days=data.get("dt_days", 1.0)' not in text:
+              if old not in text:
+                  raise SystemExit('expected batch scenario block not found')
+              batch.write_text(text.replace(old, new, 1), encoding='utf-8')
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- src/war_sim/cli.py src/war_sim/batch.py; then
+            echo 'Temporal fix already applied; no commit.'
+            exit 0
+          fi
+          git config user.name 'hspctm84-sys'
+          git config user.email 'hspctm84@gmail.com'
+          git add src/war_sim/cli.py src/war_sim/batch.py
+          git commit -m 'fix(core): preserve temporal variable identity'
+          git push origin HEAD:blind-generalization-cannae-216bce-20260916
