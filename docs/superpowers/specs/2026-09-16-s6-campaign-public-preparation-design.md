@@ -15,6 +15,7 @@ S6 adds a bounded campaign layer around the accepted battle/playable system with
 - multiple sessions are isolated;
 - request/upload/resource limits are explicit and tested;
 - local browser/API validation is repeatable;
+- a phased public architecture is documented;
 - public release/deployment remains blocked until explicit user approval.
 
 This is **public preparation**, not public deployment.
@@ -162,6 +163,8 @@ To launch a battle:
    - field-level override list with previous and new values;
 7. the copied scenario is passed to a normal `PlayableSession`.
 
+The receipt is serialized with canonical sorted-key JSON before SHA-256 hashing so its identity is stable across replay.
+
 No morale, personnel, readiness, position, order, or hidden combat factor is changed by the bridge in S6.
 
 The canonical scenario file and campaign state remain unchanged by battle launch.
@@ -243,9 +246,56 @@ Local limits:
 
 When a limit is exceeded, the request fails before mutation. No implicit eviction is performed in S6; a full registry returns a bounded error.
 
-Public deployment would additionally require authentication, rate limiting, TLS termination, persistent-store quotas, observability, abuse controls, and deployment-specific concurrency limits. Those are documented future requirements, not S6 implementations.
+## 11. Phased public architecture
 
-## 11. Synthetic validation fixture
+The public architecture is deliberately staged so local correctness is not confused with production readiness.
+
+### Phase A — S6 local preparation (implemented in this stage)
+
+- one local Python process;
+- loopback-only HTTP service;
+- server-side session registry with fixed capacity;
+- allowlisted repository campaign/battle assets only;
+- no arbitrary upload endpoint;
+- strict request/body and object-count limits;
+- same-origin static browser client;
+- deterministic evidence receipts and local CI/browser review.
+
+### Phase B — private authenticated service (design only, not implemented)
+
+Before any non-loopback use:
+
+- authentication and per-user authorization;
+- CSRF/origin policy appropriate to the chosen deployment model;
+- per-user/session quotas and rate limits;
+- persistent session/run store with explicit tenancy boundaries;
+- structured audit logging without leaking sensitive filesystem details;
+- deployment secrets managed outside repository content.
+
+### Phase C — controlled public beta (design only, separate approval required)
+
+Requires all Phase B controls plus:
+
+- TLS termination and hardened reverse proxy/application gateway;
+- abuse detection and request throttling;
+- operational metrics, health checks, alerting and incident rollback;
+- content/security policy for any future import or upload capability;
+- backup/retention policy for persistent artifacts;
+- concurrency/load testing against defined service-level targets.
+
+### Phase D — scale-out/public service (future design, not implied by S6)
+
+Only if measured demand requires it:
+
+- stateless API workers behind a load balancer;
+- shared durable session/run storage;
+- asynchronous render/video workers separated from request handling;
+- queue depth and worker resource quotas;
+- versioned migration/rollback procedures across deployed components.
+
+S6 implements **Phase A only**. Progression to Phase B or beyond requires a new reviewed plan, and any actual public release/deployment requires explicit user approval.
+
+## 12. Synthetic validation fixture
 
 The first fixture will be stored separately from historical battle scenarios, for example under `campaigns/synthetic_s6_validation/`.
 
@@ -261,26 +311,25 @@ Every serialized fixture/API/UI representation must expose `evidence_class: synt
 
 The fixture exists only to test the campaign/public architecture and must not be presented as a reconstruction of the 1019 campaign.
 
-## 12. Browser client
+## 13. Browser client
 
 The S6 local browser flow is deliberately small:
 
 1. choose the synthetic validation campaign and faction;
 2. create a session;
 3. inspect campaign location/supply;
-4. move a formation along a declared route;
-5. resupply at a supply hub where valid;
-6. move to the battle anchor;
-7. launch an allowlisted battle;
-8. inspect the bridge receipt and transferred supply value;
-9. issue an existing battle command;
-10. advance battle time and inspect state.
+4. perform a valid resupply while at a declared supply hub;
+5. move through the declared route network to the battle anchor;
+6. launch an allowlisted battle;
+7. inspect the bridge receipt and transferred supply value;
+8. issue an existing battle command;
+9. advance battle time and inspect state.
 
 The UI must visibly state that the campaign fixture is synthetic validation data and that the launched battle is reconstruction/IF tooling, not historical truth.
 
 No S6 visual styling work may change simulation semantics.
 
-## 13. Error handling
+## 14. Error handling
 
 All validation is fail-closed and mutation occurs only after validation completes.
 
@@ -299,7 +348,7 @@ Expected 4xx-class errors include:
 
 Unexpected exceptions remain server errors and must not return internal filesystem paths in normal JSON responses.
 
-## 14. Testing and evidence plan
+## 15. Testing and evidence plan
 
 Implementation follows TDD. The S6 gate evidence must come from one exact SHA and include:
 
@@ -350,7 +399,7 @@ The artifact records:
 - `public_deployment_started: false`;
 - `public_release_approved: false`.
 
-## 15. Planned file boundaries
+## 16. Planned file boundaries
 
 Expected new files:
 
@@ -366,7 +415,7 @@ Expected new files:
 
 Existing `src/war_sim/playable.py` and simulation-core files should remain unchanged unless a test demonstrates an unavoidable compatibility need; any such change requires a separately documented reason.
 
-## 16. Acceptance criteria
+## 17. Acceptance criteria
 
 S6 may be submitted for independent acceptance only when all of the following are true:
 
@@ -378,9 +427,10 @@ S6 may be submitted for independent acceptance only when all of the following ar
 6. request/resource limits fail before mutation;
 7. arbitrary upload remains unavailable;
 8. loopback-only local service is preserved;
-9. Chromium proves the complete local flow;
-10. full regression and batch determinism/GIS pass on the same SHA;
-11. the synthetic fixture is visibly labeled non-historical;
-12. no public deployment/release action has occurred.
+9. phased public architecture is documented while only Phase A is implemented;
+10. Chromium proves the complete local flow;
+11. full regression and batch determinism/GIS pass on the same SHA;
+12. the synthetic fixture is visibly labeled non-historical;
+13. no public deployment/release action has occurred.
 
 Only after these are independently reviewed and S6 is ACCEPT may public release be considered. Actual public release still requires a separate explicit user decision.
