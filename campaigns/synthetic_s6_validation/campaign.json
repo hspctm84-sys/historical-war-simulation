@@ -1,0 +1,67 @@
+{
+  "campaign_id": "SYNTHETIC-S6-VALIDATION",
+  "campaign_version": "s6.synthetic.v1",
+  "label": "S6 Synthetic Campaign Validation",
+  "evidence_class": "synthetic_validation",
+  "notes": "Synthetic validation data only; not historical campaign data or a reconstruction of the 1019 campaign. Coordinates are UI layout coordinates only and are not geographic evidence.",
+  "locations": [
+    {
+      "location_id": "REAR-HUB",
+      "name": "Synthetic Rear Supply Hub",
+      "x": 0.0,
+      "y": 0.0,
+      "supply_hub": true
+    },
+    {
+      "location_id": "STAGING",
+      "name": "Synthetic Staging Location",
+      "x": 1.0,
+      "y": 0.0,
+      "supply_hub": false
+    },
+    {
+      "location_id": "GUJU-ANCHOR",
+      "name": "Synthetic Guju Battle Anchor",
+      "x": 2.0,
+      "y": 0.0,
+      "supply_hub": false,
+      "battle_id": "guju"
+    }
+  ],
+  "routes": [
+    {
+      "route_id": "S6-ROUTE-REAR-STAGING",
+      "from_location": "REAR-HUB",
+      "to_location": "STAGING",
+      "supply_cost": 0.1,
+      "travel_steps": 1,
+      "bidirectional": true
+    },
+    {
+      "route_id": "S6-ROUTE-STAGING-GUJU",
+      "from_location": "STAGING",
+      "to_location": "GUJU-ANCHOR",
+      "supply_cost": 0.2,
+      "travel_steps": 1,
+      "bidirectional": true
+    }
+  ],
+  "formations": [
+    {
+      "formation_id": "S6-GORYEO-FORMATION",
+      "side": "goryeo",
+      "current_location": "REAR-HUB",
+      "supply_level": 0.65,
+      "battle_unit_ids": [
+        "UNIT-GORYEO-CAV-KIM"
+      ]
+    },
+    {
+      "formation_id": "S6-KHITAN-FORMATION",
+      "side": "khitan",
+      "current_location": "GUJU-ANCHOR",
+      "supply_level": 0.8,
+      "battle_unit_ids": []
+    }
+  ]
+}
