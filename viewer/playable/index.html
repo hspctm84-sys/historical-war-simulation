@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>War Simulation — Local Playable Reconstruction</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #11151b; color: #edf2f7; }
+    main { max-width: 1180px; margin: 0 auto; padding: 24px; }
+    h1 { margin: 0 0 8px; font-size: 1.6rem; }
+    .epistemic { padding: 10px 12px; border: 1px solid #697386; border-radius: 8px; background: #1a202c; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
+    .panel { border: 1px solid #394150; border-radius: 10px; padding: 14px; background: #171c23; }
+    label { display: block; font-size: .8rem; color: #aeb8c7; margin-bottom: 4px; }
+    select, input, button { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 7px; border: 1px solid #586174; background: #0f1318; color: #edf2f7; }
+    button { cursor: pointer; font-weight: 650; }
+    button:hover { background: #222a35; }
+    .commands { display: grid; grid-template-columns: repeat(4, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
+    .toolbar { display: grid; grid-template-columns: 1fr 1fr 1.3fr 1fr 1fr; gap: 8px; margin: 12px 0; }
+    .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .fact { background: #0f1318; border-radius: 7px; padding: 8px; overflow-wrap: anywhere; }
+    .fact b { display: block; color: #9faaba; font-size: .75rem; margin-bottom: 3px; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th, td { border-bottom: 1px solid #303846; padding: 7px; text-align: left; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #0f1318; padding: 10px; border-radius: 7px; min-height: 54px; }
+    #status { min-height: 1.5em; font-weight: 650; }
+    .error { color: #ffb4ab; }
+    @media (max-width: 760px) { .commands, .toolbar, .facts { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Historical War Simulation — Local Playable Slice</h1>
+  <div class="epistemic" data-testid="mode-label">Reconstruction / IF playable — not historical truth</div>
+
+  <section class="grid">
+    <div class="panel">
+      <label for="battle">Battle</label>
+      <select id="battle" data-testid="battle-select"></select>
+    </div>
+    <div class="panel">
+      <label for="faction">Faction</label>
+      <select id="faction" data-testid="faction-select"></select>
+    </div>
+    <div class="panel">
+      <label for="unit">Selected unit</label>
+      <select id="unit" data-testid="unit-select"></select>
+    </div>
+    <div class="panel">
+      <label for="target">Enemy target</label>
+      <select id="target" data-testid="target-select"></select>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="facts">
+      <div class="fact"><b>Scenario</b><span data-testid="scenario-id">—</span></div>
+      <div class="fact"><b>Step</b><span data-testid="step">0 / 0</span></div>
+      <div class="fact"><b>Commands</b><span data-testid="command-count">0</span></div>
+      <div class="fact"><b>State identity</b><span data-testid="state-identity">—</span></div>
+    </div>
+
+    <div class="commands">
+      <button type="button" data-testid="cmd-move" data-action="move">Move</button>
+      <button type="button" data-testid="cmd-attack" data-action="attack">Attack</button>
+      <button type="button" data-testid="cmd-hold" data-action="hold">Hold</button>
+      <button type="button" data-testid="cmd-retreat" data-action="retreat">Retreat</button>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" data-testid="advance">Advance +1</button>
+      <button type="button" data-testid="compare">Compare baseline</button>
+      <input data-testid="save-slot" value="local-slot" aria-label="Save slot">
+      <button type="button" data-testid="save">Save</button>
+      <button type="button" data-testid="resume">Resume</button>
+    </div>
+
+    <div id="status" data-testid="status" aria-live="polite">Loading battles…</div>
+  </section>
+
+  <section class="grid">
+    <div class="panel">
+      <h2>Authoritative unit state</h2>
+      <div data-testid="unit-table"></div>
+    </div>
+    <div class="panel">
+      <h2>Baseline comparison</h2>
+      <pre data-testid="compare-output">No comparison requested.</pre>
+    </div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
