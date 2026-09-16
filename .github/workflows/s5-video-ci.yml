@@ -38,7 +38,7 @@ jobs:
         run: python scripts/build_s5_gate_evidence.py --repo-root . --out build/s5_gate_evidence > build/s5_gate_stdout.json
       - name: Seal artifact file digests
         run: |
-          find build/s5_gate_evidence -type f -print0 | sort -z | xargs -0 sha256sum > build/s5_gate_evidence/ARTIFACT_SHA256SUMS.txt
+          find build/s5_gate_evidence -type f ! -name 'ARTIFACT_SHA256SUMS.txt' -print0 | sort -z | xargs -0 sha256sum > build/s5_gate_evidence/ARTIFACT_SHA256SUMS.txt
           sha256sum build/s5_batch_report.json build/s5_gate_stdout.json >> build/s5_gate_evidence/ARTIFACT_SHA256SUMS.txt
       - name: Verify gate receipt HEAD and S6 boundary
         run: |
