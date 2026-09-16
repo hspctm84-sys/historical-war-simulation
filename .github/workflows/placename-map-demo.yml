@@ -1,0 +1,35 @@
+name: Placename Map Demo
+
+on:
+  push:
+    branches:
+      - 'placename-map-feasibility-*'
+    paths:
+      - 'scripts/run_placename_map_demo.py'
+      - '.github/workflows/placename-map-demo.yml'
+      - 'src/war_sim/historical_geo.py'
+  workflow_dispatch:
+
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install
+        run: python -m pip install -e '.[dev,gis]'
+      - name: Run placename-derived Guju simulation
+        run: |
+          rm -rf demo_out
+          python scripts/run_placename_map_demo.py --output-dir demo_out
+          sha256sum demo_out/guju_placename_demo_report.json
+      - name: Upload demo evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: placename-map-demo-${{ github.sha }}
+          path: demo_out/
+          if-no-files-found: error
+          retention-days: 30
