@@ -1,0 +1,36 @@
+{
+  "observation_set_version": "OBS-GUJU-1019-REVIEWED-V2",
+  "scenario_id": "SCN-GUJU-1019-DEM-VALIDATION",
+  "calibration_steps": [1, 2, 3],
+  "holdout_steps": [4, 5, 6, 7, 8],
+  "observations": [
+    {
+      "unit_id": "UNIT-LIAO-KHITAN-MAIN",
+      "step": 1,
+      "expected_position": null,
+      "max_position_error_cells": 5.0,
+      "personnel_range": [100000, 100000],
+      "expected_order": null,
+      "expected_status": null,
+      "source_claim_ids": [
+        "CLAIM-GUJU-1019-KHITAN-INVASION-STRENGTH-KS94-001"
+      ]
+    },
+    {
+      "unit_id": "UNIT-LIAO-KHITAN-MAIN",
+      "step": 8,
+      "expected_position": null,
+      "max_position_error_cells": 5.0,
+      "personnel_range": [1000, 9999],
+      "expected_order": null,
+      "expected_status": "routed",
+      "source_claim_ids": [
+        "CLAIM-GUJU-1019-KHITAN-SURVIVORS-KJ-001"
+      ]
+    }
+  ],
+  "hard_constraints": [],
+  "unsupported_assumptions": 2,
+  "total_claims_count": 0,
+  "covered_claims_count": 0
+}
