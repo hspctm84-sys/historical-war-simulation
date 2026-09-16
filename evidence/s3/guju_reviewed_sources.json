@@ -1,0 +1,122 @@
+{
+  "artifact_version": "s3.reviewed_source_registry.v1",
+  "reviewed_at": "2026-09-16",
+  "reviewer": "ChatGPT supervisor — authoritative source pages checked; no rights inference",
+  "policy": "Only statements directly supported by the checked locator are reviewed_claim. Event-to-simulation-step/grid mappings remain model assumptions. Liao tea/tuo-river evidence is not collapsed into the Goryeo Guju survivor count.",
+  "source_versions": [
+    {
+      "version_id": "SV-GORYEOSA-JEOLYO-GUJU-1019-NIKH-V1",
+      "source_title": "高麗史節要 卷3 顯宗元文大王 顯宗十年 2月 — 강감찬, 김종현 등이 귀주에서 거란군에 대승을 거두다",
+      "edition": "국사편찬위원회 고려시대 사료 DB transcription",
+      "publication_date": "UNKNOWN",
+      "locator": "HOI kj_003_0010_0110_0020_0010; 顯宗十年 二月 己丑朔; 1019-02-01 lunar / 1019-03-10 Gregorian",
+      "stable_url": "https://db.history.go.kr/id/kj_003_0010_0110_0020_0010",
+      "raw_sha256": null,
+      "rights_status": "unknown",
+      "rights_basis": "UNKNOWN",
+      "rights_dedication_ref": null,
+      "attribution_requirement": "UNKNOWN",
+      "verification_state": "reviewed",
+      "reviewer": "ChatGPT supervisor 2026-09-16",
+      "notes": "Exact NIKH locator and displayed source text checked. Redistribution rights were not inferred from public accessibility."
+    },
+    {
+      "version_id": "SV-GORYEOSA-94-GANGGAMCHAN-NIKH-V1",
+      "source_title": "高麗史 卷94 列傳7 姜邯贊",
+      "edition": "국사편찬위원회 사료로 본 한국사 source presentation",
+      "publication_date": "UNKNOWN",
+      "locator": "『고려사』 권94, 「열전」7 [제신] 강감찬; source page levelId=hm_048_0030",
+      "stable_url": "https://contents.history.go.kr/front/hm/view.do?levelId=hm_048_0030",
+      "raw_sha256": null,
+      "rights_status": "unknown",
+      "rights_basis": "UNKNOWN",
+      "rights_dedication_ref": null,
+      "attribution_requirement": "UNKNOWN",
+      "verification_state": "reviewed",
+      "reviewer": "ChatGPT supervisor 2026-09-16",
+      "notes": "Displayed source passage checked for the 208,300 force statement and Guju outcome. Exact grid placement is not source-derived."
+    },
+    {
+      "version_id": "SV-LIAOSHI-GORYEO-KAITAI7-NIKH-V1",
+      "source_title": "遼史 二國外記 高麗 — 開泰七年 高麗征伐",
+      "edition": "국사편찬위원회 중국정사조선전 DB transcription",
+      "publication_date": "UNKNOWN",
+      "locator": "HOI jo_019_0010_0010_0130; 開泰七年(1018) 十二月, 茶·陀二河",
+      "stable_url": "https://db.history.go.kr/diachronic/level.do?levelId=jo_019_0010_0010_0130",
+      "raw_sha256": null,
+      "rights_status": "unknown",
+      "rights_basis": "UNKNOWN",
+      "rights_dedication_ref": null,
+      "attribution_requirement": "UNKNOWN",
+      "verification_state": "reviewed",
+      "reviewer": "ChatGPT supervisor 2026-09-16",
+      "notes": "Checked as an independent Liao-side defeat record. Do not equate its tea/tuo-river engagement automatically with the Goryeo-side Guju survivor count."
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "CLAIM-GUJU-1019-KHITAN-SURVIVORS-KJ-001",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-GORYEOSA-JEOLYO-GUJU-1019-NIKH-V1",
+      "locator": "HOI kj_003_0010_0110_0020_0010; sentence following pursuit from 石川 to 盤嶺",
+      "original_passage": "生還者, 僅數千人. 丹兵之敗未有如此時之甚.",
+      "language": "lzh",
+      "translation": "살아 돌아간 자는 겨우 수천 명이었고, 거란군의 패배가 이보다 심한 때는 없었다.",
+      "translation_reviewer": "ChatGPT supervisor 2026-09-16",
+      "time": {
+        "calendar": "lunisolar_korean",
+        "interval_start": "1019-02-01",
+        "interval_end": "1019-02-01",
+        "source_time_expression": "顯宗十年 二月己丑朔"
+      },
+      "locations": [],
+      "quantities": [
+        {
+          "source_expression": "僅數千人",
+          "class": "surviving_personnel",
+          "numeric_interpretation": "UNKNOWN_POINT_VALUE",
+          "note": "Do not rewrite as 20,000–70,000 to fit model output."
+        }
+      ],
+      "contradictions_with": [],
+      "notes": "Source-backed qualitative/ordinal casualty observation. Any numerical bound used by the simulator is an explicit operationalization, not a verbatim source value."
+    },
+    {
+      "claim_id": "CLAIM-GUJU-1019-GORYEO-FORCE-KS94-001",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-GORYEOSA-94-GANGGAMCHAN-NIKH-V1",
+      "locator": "『고려사』 권94 강감찬; 顯宗九年 契丹 invasion preparation passage",
+      "original_passage": "帥兵二十萬八千三百, 屯寧州.",
+      "language": "lzh",
+      "translation": "병력 20만 8천 3백을 거느리고 영주에 주둔하였다.",
+      "translation_reviewer": "ChatGPT supervisor 2026-09-16",
+      "time": null,
+      "locations": [],
+      "quantities": [
+        {
+          "value": 208300,
+          "unit": "persons",
+          "class": "reported_force_strength",
+          "scope_note": "campaign force; must not be silently assigned to one simulation unit"
+        }
+      ],
+      "contradictions_with": [],
+      "notes": "Campaign-level force strength. Unit-level allocation is a simulation assumption."
+    },
+    {
+      "claim_id": "CLAIM-LIAO-KAITAI7-DEFEAT-JO-001",
+      "status": "reviewed_claim",
+      "source_version_id": "SV-LIAOSHI-GORYEO-KAITAI7-NIKH-V1",
+      "locator": "HOI jo_019_0010_0010_0130; 開泰七年 十二月",
+      "original_passage": "我軍不利, 天雲、右皮室二軍沒溺者眾.",
+      "language": "lzh",
+      "translation": "요군이 불리했고 천운군과 우피실군에서 물에 빠져 죽은 자가 많았다.",
+      "translation_reviewer": "ChatGPT supervisor 2026-09-16",
+      "time": null,
+      "locations": [],
+      "quantities": [],
+      "contradictions_with": [],
+      "notes": "Independent Liao-side evidence of defeat/losses. Location/chronology must remain distinct from the Guju survivor-count claim unless separately reconciled."
+    }
+  ]
+}
