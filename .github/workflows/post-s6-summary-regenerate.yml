@@ -1,0 +1,30 @@
+name: Post-S6 Summary Regenerate
+
+on:
+  push:
+    branches:
+      - post-s6-battle-summary-drift-20260916
+  workflow_dispatch:
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: python -m pip install -e '.[dev,gis]'
+      - name: Regenerate canonical battle summaries
+        run: |
+          mkdir -p build/regenerated_summaries
+          python -m war_sim.cli summary scenarios/goryeo_khitan_1019/guju_dem_validation.json -o build/regenerated_summaries/SCN-GUJU-1019-DEM-VALIDATION.json
+          python -m war_sim.cli summary scenarios/imjin_hansan_1592/hansan_dem_naval.json -o build/regenerated_summaries/SCN-HANSAN-1592-DEM-NAVAL.json
+          sha256sum build/regenerated_summaries/*.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regenerated-battle-summaries-${{ github.sha }}
+          path: build/regenerated_summaries/*.json
+          retention-days: 7
+          if-no-files-found: error
