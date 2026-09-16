@@ -43,6 +43,12 @@ def api(tmp_path):
         server.server_close()
 
 
+def test_build_server_rejects_non_loopback_host(tmp_path):
+    app = PlayableApplication(repo_root=REPO, save_root=tmp_path / "slots")
+    with pytest.raises(ValueError, match="loopback"):
+        build_server(app, host="0.0.0.0", port=0, static_root=REPO / "viewer" / "playable")
+
+
 def test_battle_list_contains_guju_and_hansan(api):
     _app, base = api
     status, body = _json_request(base, "/api/battles")
