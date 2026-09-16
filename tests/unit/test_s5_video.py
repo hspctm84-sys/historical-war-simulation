@@ -9,6 +9,7 @@ import pytest
 from war_sim.store import RunManifestStore
 from war_sim.video import (
     VideoRenderConfig,
+    _unit_label_layout,
     build_frame_schedule,
     load_verified_render_run,
     render_comparison_frame_ppm,
@@ -96,6 +97,20 @@ def test_frame_bytes_are_repeatable_and_metadata_separates_evidence_classes(tmp_
     assert set(first_meta["simulation_assumptions"]) == {"ASSUMP-POS-A", "ASSUMP-POS-B"}
     assert not set(first_meta["provenance_references"]) & set(first_meta["simulation_assumptions"])
     assert first_meta["epistemic_label"] == "MODEL RECONSTRUCTION - NOT HISTORICAL TRUTH"
+
+
+def test_unit_label_layout_keeps_full_text_inside_panel():
+    panel = (32, 112, 630, 570)
+    labels = [
+        "UNIT-LIAO-KHITAN-MAIN KHITAN P100000 ATTACK",
+        "UNIT-LIAO-KHITAN-MAIN KHITAN P50016 RETREAT",
+    ]
+    for label in labels:
+        tx, max_chars = _unit_label_layout(label, px=620, panel=panel)
+        visible_chars = min(len(label), max_chars)
+        assert max_chars >= len(label), "ordinary S5 unit labels must not be truncated"
+        assert tx >= panel[0] + 10
+        assert tx + visible_chars * 6 <= panel[2] - 10
 
 
 def test_missing_common_snapshot_fails_closed(tmp_path: Path):
