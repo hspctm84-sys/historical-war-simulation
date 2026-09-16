@@ -25,3 +25,17 @@ jobs:
         run: python -m pytest tests -q
       - name: Batch determinism and GIS regression
         run: python -m war_sim.cli batch --json
+      - name: Build frozen first-run evidence
+        run: |
+          mkdir -p evidence_out
+          python scripts/build_blind_generalization_report.py \
+            -o evidence_out/cannae_first_run_report.json \
+            --repeats 100
+          sha256sum evidence_out/cannae_first_run_report.json
+      - name: Upload frozen first-run evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: cannae-blind-first-run-${{ github.sha }}
+          path: evidence_out/cannae_first_run_report.json
+          if-no-files-found: error
+          retention-days: 30
