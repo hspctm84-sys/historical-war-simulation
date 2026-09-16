@@ -1,4 +1,4 @@
-﻿"""GIS Authoring and Export Bridge (Task E8).
+"""GIS Authoring and Export Bridge (Task E8).
 
 Provides GeoPackage (GPKG) bidirectional export for military units, routes,
 and simulation results while strictly preserving CRS and provenance metadata.
@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 import json
 import math
+import warnings
 from typing import Dict, List, Optional, Tuple, Union
 
 import geopandas as gpd
@@ -17,6 +18,12 @@ from shapely.geometry import LineString, Point
 from war_sim.domain import UnitState
 from war_sim.engine import SimulationRunResult, SimulationScenario
 from war_sim.routing import RouteResult
+
+
+_NO_CRS_WARNING = (
+    r"^'crs' was not provided\.  The output dataset will not have projection "
+    r"information defined and may not be usable in other systems\.$"
+)
 
 
 def _unit_geometry(unit: UnitState, scenario: Optional[SimulationScenario]) -> Point:
@@ -40,6 +47,23 @@ def _units_frame(records, scenario, target_crs):
         return gpd.GeoDataFrame(records, crs="EPSG:4326").to_crs(target_crs)
     # Synthetic grid cells are not longitude/latitude; preserve an undefined CRS.
     return gpd.GeoDataFrame(records, crs=None if grid else target_crs)
+
+
+def _write_units_frame(gdf, out_path: Path, *, layer: str) -> None:
+    """Write a unit layer while preserving intentional synthetic no-CRS semantics."""
+    if gdf.crs is None:
+        # pyogrio correctly warns for generic CRS-less data. Here that state is
+        # deliberate and already enforced by the synthetic-grid contract, so
+        # suppress only that exact warning rather than inventing a geographic CRS.
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore",
+                message=_NO_CRS_WARNING,
+                category=UserWarning,
+            )
+            gdf.to_file(out_path, layer=layer, driver="GPKG")
+        return
+    gdf.to_file(out_path, layer=layer, driver="GPKG")
 
 
 def export_scenario_units_geopackage(
@@ -76,7 +100,7 @@ def export_scenario_units_geopackage(
         })
 
     gdf = _units_frame(records, scenario, crs)
-    gdf.to_file(out_path, layer="initial_units", driver="GPKG")
+    _write_units_frame(gdf, out_path, layer="initial_units")
     return out_path
 
 
@@ -153,5 +177,5 @@ def export_run_results_geopackage(
         })
 
     gdf = _units_frame(records, scenario, crs)
-    gdf.to_file(out_path, layer="final_units", driver="GPKG")
+    _write_units_frame(gdf, out_path, layer="final_units")
     return out_path
