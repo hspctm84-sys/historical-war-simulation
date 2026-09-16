@@ -30,18 +30,22 @@ from war_sim.rules import parse_cli_if_rule
 
 
 def _scenario_fingerprint(scenario: SimulationScenario) -> str:
-    """SHA-256 fingerprint of the scenario's core state (units + rules)."""
+    """SHA-256 fingerprint of the scenario's core state (units + rules).
+
+    Preserve legacy/default ``dt_days == 1.0`` identities, while making
+    non-default temporal integration part of scenario identity.
+    """
     import hashlib as _hl
-    payload = json.dumps(
-        [
-            [u.model_dump() for u in scenario.units],
-            [r.model_dump() for r in scenario.if_rules],
-            scenario.max_steps,
-            scenario.seed,
-            scenario.grid,
-        ],
-        sort_keys=True,
-    )
+    identity = [
+        [u.model_dump() for u in scenario.units],
+        [r.model_dump() for r in scenario.if_rules],
+        scenario.max_steps,
+        scenario.seed,
+        scenario.grid,
+    ]
+    if scenario.dt_days != 1.0:
+        identity.append({"dt_days": scenario.dt_days})
+    payload = json.dumps(identity, sort_keys=True)
     return _hl.sha256(payload.encode("utf-8")).hexdigest()[:12]
 
 

@@ -67,6 +67,7 @@ def _build_scenario(data: Dict[str, Any]) -> SimulationScenario:
         seed=data.get("seed", 42),
         if_rules=rules,
         grid=data.get("grid"),
+        dt_days=data.get("dt_days", 1.0),
     )
 
 
