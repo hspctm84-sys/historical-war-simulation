@@ -97,7 +97,7 @@ def test_evaluation_calibration_vs_holdout_separation(mini_scenario):
 
 
 def test_parameter_sweep_controlled_execution(tmp_path, mini_scenario):
-    """Verify parameter sweep evaluates multiple candidates without circular fitting."""
+    """Verify parameter sweep is calibration-only and persists distinct candidates."""
     store = RunManifestStore(tmp_path / "contracts")
     obs_set = HistoricalObservationSet(
         observation_set_version="OBS-S3-V1",
@@ -121,7 +121,7 @@ def test_parameter_sweep_controlled_execution(tmp_path, mini_scenario):
 
     for r in results:
         assert r.calibration_eval.in_sample is True
-        assert r.holdout_eval.in_sample is False
+        assert not hasattr(r, "holdout_eval")
         # Verify run persisted in store
         manifest = store.get(r.run_id)
         assert manifest is not None
