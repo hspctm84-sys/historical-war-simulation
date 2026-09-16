@@ -1,0 +1,27 @@
+name: Blind Generalization CI
+
+on:
+  push:
+    branches:
+      - 'blind-generalization-*'
+  workflow_dispatch:
+
+jobs:
+  generalization:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install
+        run: python -m pip install -e '.[dev,gis]'
+      - name: Temporal variable identity gate
+        run: python -m pytest tests/unit/test_temporal_variable_identity.py -q
+      - name: Blind Cannae gate
+        run: python -m pytest tests/integration/test_blind_cannae_generalization.py -q
+      - name: Full regression
+        run: python -m pytest tests -q
+      - name: Batch determinism and GIS regression
+        run: python -m war_sim.cli batch --json
