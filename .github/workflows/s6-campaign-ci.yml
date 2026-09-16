@@ -22,3 +22,5 @@ jobs:
         run: python -m pytest tests/unit/test_campaign_s6.py -q
       - name: S6 campaign bridge tests
         run: python -m pytest tests/unit/test_campaign_bridge_s6.py -q
+      - name: S6 campaign API tests
+        run: python -m pytest tests/integration/test_campaign_server_s6.py -q
