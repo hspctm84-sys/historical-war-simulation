@@ -314,6 +314,30 @@ def _side_color(side: str) -> Tuple[int, int, int]:
     return palette[digest[0] % len(palette)]
 
 
+def _unit_label_layout(
+    label: str,
+    *,
+    px: int,
+    panel: Tuple[int, int, int, int],
+) -> Tuple[int, int]:
+    """Place deterministic scale-1 unit text wholly inside its comparison panel."""
+    x0, _, x1, _ = panel
+    left = x0 + 10
+    right = x1 - 10
+    advance = 6  # _Canvas.text scale=1 cursor advance per glyph
+    capacity = max(1, (right - left) // advance)
+    max_chars = min(len(label), capacity)
+    text_width = max_chars * advance
+
+    preferred_right = px + 10
+    if preferred_right + text_width <= right:
+        tx = preferred_right
+    else:
+        tx = px - 10 - text_width
+    tx = max(left, min(tx, right - text_width))
+    return tx, max_chars
+
+
 def _draw_panel(
     canvas: _Canvas,
     run: VerifiedRenderRun,
@@ -350,9 +374,9 @@ def _draw_panel(
             f"{unit.get('unit_id','?')} {unit.get('side','?')} "
             f"P{int(unit.get('personnel_scenario',0))} {unit.get('current_order','?')}"
         )
-        tx = min(px + 10, x1 - 260)
+        tx, max_chars = _unit_label_layout(label, px=px, panel=panel)
         ty = max(map_top + 6, min(py - 4, y1 - 12))
-        canvas.text(tx, ty, label, bright, max_chars=42)
+        canvas.text(tx, ty, label, bright, max_chars=max_chars)
 
 
 def render_comparison_frame_ppm(
