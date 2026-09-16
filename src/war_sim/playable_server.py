@@ -8,6 +8,7 @@ to a same-origin browser client.
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import mimetypes
 import re
@@ -231,6 +232,17 @@ def _handler_class(app: PlayableApplication, static_root: Path) -> Type[BaseHTTP
     return Handler
 
 
+def _validate_loopback_host(host: str) -> None:
+    if host.lower() == "localhost":
+        return
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError as exc:
+        raise ValueError("S4 playable server requires an IPv4 loopback host") from exc
+    if address.version != 4 or not address.is_loopback:
+        raise ValueError("S4 playable server requires an IPv4 loopback host")
+
+
 def build_server(
     app: PlayableApplication,
     *,
@@ -238,12 +250,13 @@ def build_server(
     port: int = 8765,
     static_root: str | Path,
 ) -> ThreadingHTTPServer:
+    _validate_loopback_host(host)
     return ThreadingHTTPServer((host, port), _handler_class(app, Path(static_root)))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="S4 local playable slice server")
-    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--host", default="127.0.0.1", help="Loopback host only (127.0.0.0/8 or localhost)")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     parser.add_argument("--save-root", type=Path, default=Path("runs/playable_sessions"))
