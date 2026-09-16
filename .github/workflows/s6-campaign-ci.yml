@@ -57,14 +57,16 @@ jobs:
         run: |
           set -o pipefail
           python -m war_sim.cli batch --json | tee build/s6_batch_report.json
-      - name: Verify exact HEAD, limits, batch, and public boundary
+      - name: Verify exact HEAD, tree, limits, batch, and public boundary
         run: |
           python - <<'PY'
-          import json, os
+          import json, os, subprocess
           from pathlib import Path
 
           receipt = json.loads(Path('build/s6_gate_evidence/gate_receipt.json').read_text(encoding='utf-8'))
           assert receipt['head_sha'] == os.environ['GITHUB_SHA'], (receipt['head_sha'], os.environ['GITHUB_SHA'])
+          checkout_tree = subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], text=True).strip()
+          assert receipt['tree_sha'] == checkout_tree, (receipt['tree_sha'], checkout_tree)
           assert receipt['campaign_battle_responsibilities_separate'] is True
           assert receipt['authoritative_battle_validation'] is True
           assert receipt['canonical_battle_unchanged'] is True
