@@ -17,7 +17,9 @@ jobs:
           python-version: '3.12'
           cache: pip
       - name: Install
-        run: python -m pip install -e '.[dev]'
+        run: python -m pip install -e '.[dev]' playwright
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
       - name: S6 campaign core tests
         run: python -m pytest tests/unit/test_campaign_s6.py -q
       - name: S6 campaign bridge tests
@@ -26,3 +28,5 @@ jobs:
         run: python -m pytest tests/integration/test_campaign_server_s6.py -q
       - name: S6 synthetic fixture tests
         run: python -m pytest tests/integration/test_campaign_fixture_s6.py -q
+      - name: S6 Chromium functional gate
+        run: python -m pytest tests/browser/test_s6_campaign_browser.py -q
