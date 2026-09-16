@@ -23,6 +23,8 @@ jobs:
       - name: Existing S3 suite
         run: python -m pytest tests/unit/test_evaluation_s3.py -q
       - name: Full regression
+        if: always()
         run: python -m pytest tests -q
       - name: Deterministic batch gate
+        if: always()
         run: python -m war_sim.cli batch --json
