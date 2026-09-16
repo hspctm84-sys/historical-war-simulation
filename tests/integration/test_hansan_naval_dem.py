@@ -19,6 +19,12 @@ REPO = Path(__file__).parent.parent.parent
 SCENARIO = REPO / "scenarios" / "imjin_hansan_1592" / "hansan_dem_naval.json"
 
 
+@pytest.fixture(scope="class")
+def scenario():
+    assert SCENARIO.exists(), "hansan_dem_naval.json missing"
+    return _build_scenario(_load_scenario(SCENARIO))
+
+
 class TestSeaTerrainSupport:
     def test_sea_enum_and_costs(self):
         assert TerrainType.SEA.value == "sea"
@@ -42,11 +48,6 @@ class TestSeaTerrainSupport:
 
 
 class TestHansanNavalScenario:
-    @pytest.fixture(scope="class")
-    def scenario(self):
-        assert SCENARIO.exists(), "hansan_dem_naval.json missing"
-        return _build_scenario(_load_scenario(SCENARIO))
-
     def test_discovered_by_batch(self):
         assert any(p.name == "hansan_dem_naval.json" for p in _discover_scenarios())
 

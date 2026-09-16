@@ -40,13 +40,14 @@ def _extract_js_json(html: str, decl: str):
     raise AssertionError(f"declaration {decl!r} not found in viewer/index.html")
 
 
+@pytest.fixture(scope="class")
+def embedded():
+    html = VIEWER.read_text(encoding="utf-8")
+    return _extract_js_json(html, "let scenario ="), _extract_js_json(html, "let run =")
+
+
 @pytest.mark.skipif(not VIEWER.exists(), reason="viewer not present (Antigravity lane)")
 class TestViewerProvenance:
-    @pytest.fixture(scope="class")
-    def embedded(self):
-        html = VIEWER.read_text(encoding="utf-8")
-        return _extract_js_json(html, "let scenario ="), _extract_js_json(html, "let run =")
-
     def test_embedded_scenario_matches_repo_file(self, embedded):
         sc, _ = embedded
         sid = sc["scenario_id"]
