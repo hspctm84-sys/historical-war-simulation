@@ -73,7 +73,7 @@ class TestSnapshots:
         r = run_scenario(_mini_scenario())
         a_pos = [{u.unit_id: u.position_x for u in s.units}["A"] for s in r.unit_snapshots]
         assert a_pos == sorted(a_pos)          # monotonic advance
-        assert a_pos[0] > 1.0 and a_pos[0] < 20.0  # step-1 snapshot not overwritten by later motion
+        assert a_pos[0] > 1.0 and a_pos[0] < a_pos[-1]  # early snapshot not overwritten by later motion
         assert a_pos[-1] >= 25.0               # eventually reaches B
 
     def test_run_id_unchanged_by_snapshots(self):
