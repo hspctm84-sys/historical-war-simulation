@@ -1,162 +1,162 @@
 {
-  "battle_id": "SCN-GUJU-1019-DEM-VALIDATION",
+  "schema": "battle_summary.v1",
   "charter_ref": "NOVEL_WAR_ISOLATION_CHARTER.md §5 (one-directional P1 reference)",
-  "evidence_policy": {
-    "assumption_ids": "SIMULATION_ASSUMPTION — modeling choices, MUST NOT be presented as history",
-    "historical_validation": "NOT_PERFORMED — simulation output is not evidence that events occurred this way",
-    "personnel_range": "source-claimed bounds; personnel_final is a simulation outcome, not a record",
-    "provenance_ids": "Candidate source locators; ID resolution alone does not verify text, attribution, dates, or figures"
-  },
-  "key_events": [
-    {
-      "attacker_losses": 4321,
-      "defender_losses": 49984,
-      "kind": "combat",
-      "location": "(20.0, 45.0) [plains]",
-      "step": 2,
-      "winner_side": "goryeo"
-    },
-    {
-      "description": "Rule 'Kim Zong-hyeon Cavalry Flank Shock (rear attack)' triggered on UNIT-LIAO-KHITAN-MAIN: modify_morale -> -0.35",
-      "kind": "tactical_rule",
-      "step": 3
-    },
-    {
-      "description": "Rule 'Kim Zong-hyeon Cavalry Flank Shock (rear attack)' triggered on UNIT-LIAO-KHITAN-MAIN: modify_fatigue -> 0.3",
-      "kind": "tactical_rule",
-      "step": 3
-    },
-    {
-      "description": "Rule 'Khitan Rout on Morale Collapse' triggered on UNIT-LIAO-KHITAN-MAIN: retreat -> None",
-      "kind": "tactical_rule",
-      "step": 3
-    }
-  ],
+  "battle_id": "SCN-GUJU-1019-DEM-VALIDATION",
   "name": "Battle of Guju (1019) - Real-DEM Georeferenced Validation (Copernicus GLO-30)",
+  "run_id": "RUN-SCN-GUJU-1019-DEM-VALIDATION-0e30f3fa0341",
+  "run_hash": "0e30f3fa034112f8cae6eae17560fe80c87fb2e542d8024196f7d65f4a82d905",
+  "steps": 8,
   "outcome": {
-    "decisive": true,
+    "winner": "goryeo",
     "loser": "khitan",
-    "winner": "goryeo"
+    "decisive": true
   },
   "outcome_method": "retreat-order heuristic; objectives, orderly withdrawal and historical victory are not validated",
-  "run_hash": "ead7f5ea2d01a8e46ab69bfc16eb8fe927095106b96ac81de46187dcffabba27",
-  "run_id": "RUN-SCN-GUJU-1019-DEM-VALIDATION-ead7f5ea2d01",
-  "schema": "battle_summary.v1",
   "sides": {
     "goryeo": {
-      "loss_rate": 0.027,
-      "losses": 4321,
-      "personnel_final": 155679,
-      "personnel_initial": 160000,
-      "routed": false,
       "units": [
         {
-          "assumption_ids": [
-            "ASSUMP-GUJU-DEM-POS-02"
-          ],
-          "captured": 0,
-          "final_morale": 1.0,
-          "final_order": "attack",
-          "killed": 0,
+          "unit_id": "UNIT-GORYEO-CAV-KIM",
           "location": "Western hills (flank approach)",
-          "loss_rate": 0.0,
-          "losses": 0,
           "mobility_class": "heavy_cavalry",
-          "personnel_final": 10000,
           "personnel_initial": 10000,
           "personnel_range": [
             8000,
             12000
           ],
+          "personnel_final": 9492,
+          "losses": 508,
+          "loss_rate": 0.0508,
+          "killed": 177,
+          "wounded": 127,
+          "captured": 101,
+          "routed_personnel": 103,
+          "surrendered": false,
+          "final_morale": 0.975,
+          "final_order": "attack",
+          "routed": false,
           "provenance_ids": [
             "SRC-GORYEOSA-KIMZONGHYEON-01"
           ],
-          "routed": false,
-          "routed_personnel": 0,
-          "surrendered": false,
-          "unit_id": "UNIT-GORYEO-CAV-KIM",
-          "wounded": 0
+          "assumption_ids": [
+            "ASSUMP-GUJU-DEM-POS-02"
+          ]
         },
         {
-          "assumption_ids": [
-            "ASSUMP-GUJU-DEM-POS-01"
-          ],
-          "captured": 432,
-          "final_morale": 0.936,
-          "final_order": "attack",
-          "killed": 1296,
+          "unit_id": "UNIT-GORYEO-MAIN-GANG",
           "location": "Guju (Kusong basin, Kuryong river plain)",
-          "loss_rate": 0.0288,
-          "losses": 4321,
           "mobility_class": "heavy_infantry",
-          "personnel_final": 145679,
           "personnel_initial": 150000,
           "personnel_range": [
             100000,
             208000
           ],
+          "personnel_final": 145679,
+          "losses": 4321,
+          "loss_rate": 0.0288,
+          "killed": 1296,
+          "wounded": 2160,
+          "captured": 432,
+          "routed_personnel": 433,
+          "surrendered": false,
+          "final_morale": 0.936,
+          "final_order": "attack",
+          "routed": false,
           "provenance_ids": [
             "SRC-GORYEOSA-GANGGAMCHAN-01"
           ],
-          "routed": false,
-          "routed_personnel": 433,
-          "surrendered": false,
-          "unit_id": "UNIT-GORYEO-MAIN-GANG",
-          "wounded": 2160
+          "assumption_ids": [
+            "ASSUMP-GUJU-DEM-POS-01"
+          ]
         }
-      ]
+      ],
+      "personnel_initial": 160000,
+      "personnel_final": 155171,
+      "losses": 4829,
+      "routed": false,
+      "loss_rate": 0.0302
     },
     "khitan": {
-      "loss_rate": 0.4998,
-      "losses": 49984,
-      "personnel_final": 50016,
-      "personnel_initial": 100000,
-      "routed": true,
       "units": [
         {
-          "assumption_ids": [
-            "ASSUMP-GUJU-DEM-POS-03"
-          ],
-          "captured": 4998,
-          "final_morale": 0.0,
-          "final_order": "retreat",
-          "killed": 14995,
+          "unit_id": "UNIT-LIAO-KHITAN-MAIN",
           "location": "Retreating column north of Gaegyeong axis",
-          "loss_rate": 0.4998,
-          "losses": 49984,
           "mobility_class": "heavy_cavalry",
-          "personnel_final": 50016,
           "personnel_initial": 100000,
           "personnel_range": [
             80000,
             120000
           ],
+          "personnel_final": 20007,
+          "losses": 79993,
+          "loss_rate": 0.7999,
+          "killed": 25498,
+          "wounded": 32494,
+          "captured": 10999,
+          "routed_personnel": 11002,
+          "surrendered": false,
+          "final_morale": 0.0,
+          "final_order": "retreat",
+          "routed": true,
           "provenance_ids": [
             "SRC-LIAOSHI-XIAOPAIYA-01"
           ],
-          "routed": true,
-          "routed_personnel": 4999,
-          "surrendered": false,
-          "unit_id": "UNIT-LIAO-KHITAN-MAIN",
-          "wounded": 24992
+          "assumption_ids": [
+            "ASSUMP-GUJU-DEM-POS-03"
+          ]
         }
-      ]
+      ],
+      "personnel_initial": 100000,
+      "personnel_final": 20007,
+      "losses": 79993,
+      "routed": true,
+      "loss_rate": 0.7999
     }
   },
-  "steps": 8,
-  "terrain": {
-    "cell_km": 1.0,
-    "geo": {
-      "cell_km": 1.0,
-      "crs": "EPSG:4326",
-      "lat_max": 40.3,
-      "lat_min": 39.7,
-      "lon_max": 125.6,
-      "lon_min": 125.0,
-      "note": "cell (x,y) -> lon = lon_min + (x+0.5)*cell_km/(111.32*cos(lat)), lat = lat_max - (y+0.5)*cell_km/110.57",
-      "row0_is_north": true
+  "key_events": [
+    {
+      "step": 2,
+      "kind": "combat",
+      "location": "(20.0, 45.0) [plains]",
+      "winner_side": "goryeo",
+      "attacker_losses": 4321,
+      "defender_losses": 49984
     },
+    {
+      "step": 3,
+      "kind": "tactical_rule",
+      "description": "Rule 'Kim Zong-hyeon Cavalry Flank Shock (rear attack)' triggered on UNIT-LIAO-KHITAN-MAIN: modify_morale -> -0.35"
+    },
+    {
+      "step": 3,
+      "kind": "tactical_rule",
+      "description": "Rule 'Kim Zong-hyeon Cavalry Flank Shock (rear attack)' triggered on UNIT-LIAO-KHITAN-MAIN: modify_fatigue -> 0.3"
+    },
+    {
+      "step": 3,
+      "kind": "tactical_rule",
+      "description": "Rule 'Khitan Rout on Morale Collapse' triggered on UNIT-LIAO-KHITAN-MAIN: retreat -> None"
+    }
+  ],
+  "terrain": {
     "georeferenced": true,
+    "geo": {
+      "crs": "EPSG:4326",
+      "lon_min": 125.0,
+      "lon_max": 125.6,
+      "lat_min": 39.7,
+      "lat_max": 40.3,
+      "cell_km": 1.0,
+      "row0_is_north": true,
+      "note": "cell (x,y) -> lon = lon_min + (x+0.5)*cell_km/(111.32*cos(lat)), lat = lat_max - (y+0.5)*cell_km/110.57"
+    },
+    "cell_km": 1.0,
     "source_note": "E15 real-DEM scenario. Terrain grid derived from Copernicus DEM GLO-30 tiles (N39_E125, N40_E125; sourced by Antigravity, Issue #31 T4), 51x66 cells at 1 km/cell over lon 125.0-125.6 E, lat 39.7-40.3 N, classified by elevation bands (plains<=120m, hills<=400m, mountain>400m). Guju = Kusong river basin (plains pocket ringed by hills) - DERIVED_GEOREFERENCE. Unit dispositions are SIMULATION_ASSUMPTION anchored to real geography: Khitan retreating north on the Gaegyeong->Yalu axis (south start), Gang Gam-chan blocking at Guju, Kim Zong-hyeon flanking from western hills. Retreat edge north toward "
+  },
+  "evidence_policy": {
+    "provenance_ids": "Candidate source locators; ID resolution alone does not verify text, attribution, dates, or figures",
+    "historical_validation": "NOT_PERFORMED — simulation output is not evidence that events occurred this way",
+    "assumption_ids": "SIMULATION_ASSUMPTION — modeling choices, MUST NOT be presented as history",
+    "personnel_range": "source-claimed bounds; personnel_final is a simulation outcome, not a record"
   }
 }
