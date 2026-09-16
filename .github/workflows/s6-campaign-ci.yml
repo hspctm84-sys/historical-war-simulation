@@ -1,0 +1,22 @@
+name: S6 Campaign Gate
+
+on:
+  push:
+    branches:
+      - s6-campaign-public-prep-20260916
+  workflow_dispatch:
+
+jobs:
+  s6-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install
+        run: python -m pip install -e '.[dev]'
+      - name: S6 campaign core tests
+        run: python -m pytest tests/unit/test_campaign_s6.py -q
