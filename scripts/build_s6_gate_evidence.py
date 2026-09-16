@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import threading
 import urllib.error
 import urllib.request
@@ -51,6 +52,17 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _git_tree_sha(repo_root: Path) -> str:
+    tree_sha = subprocess.check_output(
+        ["git", "rev-parse", "HEAD^{tree}"],
+        cwd=repo_root,
+        text=True,
+    ).strip()
+    if len(tree_sha) != 40 or any(char not in "0123456789abcdef" for char in tree_sha):
+        raise ValueError("invalid git tree SHA")
+    return tree_sha
 
 
 def _http_status(request: urllib.request.Request) -> tuple[int, dict[str, Any]]:
@@ -201,6 +213,7 @@ def build(repo_root: Path, out: Path, browser_receipt_path: Path) -> dict[str, A
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     head_sha = os.environ.get("GITHUB_SHA", "UNKNOWN")
+    tree_sha = _git_tree_sha(repo_root)
 
     fixture_path = repo_root / "campaigns" / "synthetic_s6_validation" / "campaign.json"
     if not fixture_path.is_file():
@@ -327,6 +340,7 @@ def build(repo_root: Path, out: Path, browser_receipt_path: Path) -> dict[str, A
     receipt: dict[str, Any] = {
         "stage": "S6",
         "head_sha": head_sha,
+        "tree_sha": tree_sha,
         "campaign_id": scenario.campaign_id,
         "campaign_version": scenario.campaign_version,
         "evidence_class": scenario.evidence_class,
