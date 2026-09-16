@@ -31,7 +31,9 @@ jobs:
       - name: Full regression
         run: python -m pytest tests -q
       - name: Batch determinism and GIS regression
-        run: python -m war_sim.cli batch --json > build/s5_batch_report.json
+        run: |
+          mkdir -p build
+          python -m war_sim.cli batch --json > build/s5_batch_report.json
       - name: Build exact S5 gate evidence
         run: python scripts/build_s5_gate_evidence.py --repo-root . --out build/s5_gate_evidence > build/s5_gate_stdout.json
       - name: Seal artifact file digests
