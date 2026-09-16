@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from war_sim.domain import UnitState, MobilityClass
 from war_sim.terrain import TerrainType, get_terrain_cost
-from war_sim.combat import CombatResult, resolve_combat
+from war_sim.combat import CombatResult, CombatIntensity, resolve_combat
 from war_sim.logistics import update_unit_logistics_and_fatigue, StateDeltaLog
 from war_sim.rules import SimulationRule, evaluate_condition, apply_rule_actions
 
@@ -209,6 +209,23 @@ def _defender_terrain_multiplier(terrain: TerrainType, mobility: MobilityClass) 
     cost = get_terrain_cost(terrain, mobility)
     # Plains/road (<= 1.2) give ~1.0-1.15; rough terrain scales up to ~2.0
     return round(min(2.0, 0.75 + 0.5 * max(1.0, cost)), 2)
+
+
+def _effective_step_km(unit: UnitState, grid: Dict[str, Any], dt_days: float) -> float:
+    """Movement capacity used to determine whether a real pursuit can maintain pressure.
+
+    This mirrors the movement model's terrain/supply/fatigue modifiers without
+    moving either unit. It is a generic physical reach calculation, not a
+    scenario-specific historical correction.
+    """
+    terrain = _terrain_at(grid, unit.position_x, unit.position_y)
+    t_cost = _terrain_multiplier(terrain, unit.mobility_class)
+    max_km = KM_PER_STEP_BY_MOBILITY.get(unit.mobility_class.value, 24.0) * dt_days
+    eff = max_km / max(1.0, t_cost)
+    if unit.supply_level < 0.3:
+        eff *= 0.4 + 2.0 * unit.supply_level
+    eff *= max(0.2, 1.0 - 0.5 * unit.fatigue)
+    return max(0.0, eff)
 
 
 def _move_unit(
@@ -470,6 +487,7 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
                 continue
             best = None
             best_d = None
+            best_is_pursuit = False
             for defe in unit_list:
                 if defe.personnel_scenario <= 0 or defe.unit_id == atk.unit_id or defe.side == atk.side:
                     continue
@@ -478,10 +496,28 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
                 dx = defe.position_x - atk.position_x
                 dy = defe.position_y - atk.position_y
                 d = (dx * dx + dy * dy) ** 0.5
-                if d > engagement_radius:
+                is_pursuit = bool(
+                    scenario.grid
+                    and defe.current_order == "retreat"
+                    and atk.current_order == "attack"
+                    and atk.order_target == defe.unit_id
+                )
+                allowed_radius = engagement_radius
+                if is_pursuit:
+                    # During a routed withdrawal, contact can be maintained with
+                    # stragglers/rear elements across the pursuer's physically
+                    # available movement reach. This avoids sequential-movement
+                    # artifacts without granting unlimited remote attrition.
+                    pursuer_reach_km = _effective_step_km(
+                        atk, scenario.grid, scenario.dt_days
+                    )
+                    allowed_radius = max(
+                        allowed_radius, pursuer_reach_km / cell_km_eng
+                    )
+                if d > allowed_radius:
                     continue
                 if best_d is None or d < best_d:
-                    best, best_d = defe, d
+                    best, best_d, best_is_pursuit = defe, d, is_pursuit
             if best is None:
                 continue
             defe = best
@@ -494,6 +530,7 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
             c_res = resolve_combat(
                 atk, defe, step_index=step,
                 location=f"({atk.position_x}, {atk.position_y}) [{terrain.value}]",
+                intensity=CombatIntensity.PURSUIT if best_is_pursuit else CombatIntensity.BATTLE,
                 attacker_terrain_mult=atk_mult,
                 defender_terrain_mult=def_mult,
                 seed=scenario.seed + step,
@@ -537,8 +574,12 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
             events.append(
                 SimulationEvent(
                     step=step,
-                    event_type="combat_engagement",
-                    description=f"Combat at ({atk.position_x}, {atk.position_y}) [{terrain.value}]: {atk.side} vs {defe.side}. Winner: {c_res.winner_side}",
+                    event_type="pursuit_engagement" if best_is_pursuit else "combat_engagement",
+                    description=(
+                        f"{'Pursuit' if best_is_pursuit else 'Combat'} at "
+                        f"({atk.position_x}, {atk.position_y}) [{terrain.value}]: "
+                        f"{atk.side} vs {defe.side}. Winner: {c_res.winner_side}"
+                    ),
                     payload=c_res.model_dump(),
                 )
             )

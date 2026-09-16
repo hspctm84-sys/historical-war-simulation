@@ -811,7 +811,7 @@ function renderSidebar() {
   eventFeed.innerHTML = '';
   eventsUpToStep.slice().reverse().forEach(e => {
     let badgeClass = '';
-    if (e.event_type === 'combat_engagement') badgeClass = 'combat';
+    if (e.event_type === 'combat_engagement' || e.event_type === 'pursuit_engagement') badgeClass = 'combat';
     else if (e.event_type === 'rule_triggered') badgeClass = 'rule';
     else if (e.event_type === 'movement') badgeClass = 'move';
 
