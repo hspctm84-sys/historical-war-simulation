@@ -9,7 +9,7 @@ on:
 jobs:
   s5-gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,10 +21,51 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
       - name: Install
-        run: python -m pip install -e '.[dev]'
+        run: python -m pip install -e '.[dev,gis]'
       - name: S5 renderer unit tests
         run: python -m pytest tests/unit/test_s5_video.py -q
       - name: S5 FFmpeg integration tests
         run: python -m pytest tests/integration/test_s5_video_ffmpeg.py -q
       - name: S5 Guju evidence builder integration
         run: python -m pytest tests/integration/test_s5_gate_builder.py -q
+      - name: Full regression
+        run: python -m pytest tests -q
+      - name: Batch determinism and GIS regression
+        run: python -m war_sim.cli batch --json > build/s5_batch_report.json
+      - name: Build exact S5 gate evidence
+        run: python scripts/build_s5_gate_evidence.py --repo-root . --out build/s5_gate_evidence > build/s5_gate_stdout.json
+      - name: Seal artifact file digests
+        run: |
+          find build/s5_gate_evidence -type f -print0 | sort -z | xargs -0 sha256sum > build/s5_gate_evidence/ARTIFACT_SHA256SUMS.txt
+          sha256sum build/s5_batch_report.json build/s5_gate_stdout.json >> build/s5_gate_evidence/ARTIFACT_SHA256SUMS.txt
+      - name: Verify gate receipt HEAD and S6 boundary
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          receipt = json.loads(Path('build/s5_gate_evidence/gate_receipt.json').read_text(encoding='utf-8'))
+          assert receipt['head_sha'] == os.environ['GITHUB_SHA'], (receipt['head_sha'], os.environ['GITHUB_SHA'])
+          assert receipt['self_approval'] is False
+          assert receipt['s6_started'] is False
+          assert receipt['baseline_verified'] is True
+          assert receipt['if_verified'] is True
+          assert receipt['if_parent_is_baseline'] is True
+          assert receipt['frames_match_saved_states'] is True
+          assert receipt['epistemic_labels_present'] is True
+          assert receipt['network_asset_dependencies'] == []
+          assert receipt['missing_assets'] == []
+          assert receipt['video']['codec'] == 'h264'
+          assert receipt['video']['width'] == 1280
+          assert receipt['video']['height'] == 720
+          print(json.dumps(receipt, indent=2, ensure_ascii=False))
+          PY
+      - name: Upload S5 evidence artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: s5-gate-evidence-${{ github.sha }}
+          path: |
+            build/s5_gate_evidence
+            build/s5_batch_report.json
+            build/s5_gate_stdout.json
+          retention-days: 30
+          if-no-files-found: error
