@@ -40,46 +40,55 @@ def test_full_s4_browser_flow_and_second_battle_reset(live_url):
         target = page.get_by_test_id("target-select")
         status = page.get_by_test_id("status")
 
-        page.wait_for_function("document.querySelector('[data-testid=battle-select]').options.length >= 2")
+        page.wait_for_function("document.querySelector('[data-testid=battle-select]')?.options.length >= 2")
         battle.select_option("guju")
-        page.wait_for_function("document.querySelector('[data-testid=faction-select]').options.length >= 2")
+        page.wait_for_function("document.querySelector('[data-testid=faction-select]')?.options.length >= 2")
         first_faction = faction.locator("option").first.get_attribute("value")
         faction.select_option(first_faction)
-        page.wait_for_function("document.querySelector('[data-testid=unit-select]').options.length >= 1")
-        page.wait_for_function("document.querySelector('[data-testid=target-select]').options.length >= 1")
+        page.wait_for_function("document.querySelector('[data-testid=unit-select]')?.options.length >= 1")
+        page.wait_for_function("document.querySelector('[data-testid=target-select]')?.options.length >= 1")
 
         guju_units = unit.locator("option").all_text_contents()
         assert guju_units
 
-        # All four S4 commands travel through the real local API.  Target list
+        # All four S4 commands travel through the real local API. Target list
         # contains enemy units only, so it is valid for both move and attack.
-        for test_id in ("cmd-move", "cmd-attack", "cmd-hold", "cmd-retreat"):
+        for index, test_id in enumerate(("cmd-move", "cmd-attack", "cmd-hold", "cmd-retreat"), start=1):
             page.get_by_test_id(test_id).click()
+            page.wait_for_function(
+                "document.querySelector('[data-testid=status]')?.textContent.toLowerCase().includes('accepted')"
+            )
             assert "accepted" in status.inner_text().lower()
+            page.wait_for_function(
+                f"document.querySelector('[data-testid=command-count]')?.textContent === '{index}'"
+            )
 
         page.get_by_test_id("advance").click()
-        page.wait_for_function("document.querySelector('[data-testid=step]').textContent.includes('1 /')")
+        page.wait_for_function("document.querySelector('[data-testid=step]')?.textContent.includes('1 /')")
         assert "1 /" in page.get_by_test_id("step").inner_text()
 
         page.get_by_test_id("save-slot").fill("browser-gate")
         page.get_by_test_id("save").click()
+        page.wait_for_function(
+            "document.querySelector('[data-testid=status]')?.textContent.toLowerCase().includes('saved')"
+        )
         assert "saved" in status.inner_text().lower()
         saved_identity = page.get_by_test_id("state-identity").inner_text()
 
         page.get_by_test_id("advance").click()
-        page.wait_for_function("document.querySelector('[data-testid=step]').textContent.includes('2 /')")
+        page.wait_for_function("document.querySelector('[data-testid=step]')?.textContent.includes('2 /')")
         page.get_by_test_id("resume").click()
-        page.wait_for_function("document.querySelector('[data-testid=step]').textContent.includes('1 /')")
+        page.wait_for_function("document.querySelector('[data-testid=step]')?.textContent.includes('1 /')")
         assert page.get_by_test_id("state-identity").inner_text() == saved_identity
 
         page.get_by_test_id("compare").click()
-        page.wait_for_function("document.querySelector('[data-testid=compare-output]').textContent.includes('baseline')")
+        page.wait_for_function("document.querySelector('[data-testid=compare-output]')?.textContent.includes('baseline')")
         assert "baseline" in page.get_by_test_id("compare-output").inner_text().lower()
 
         # Battle switch must rebuild state from the server and leave no Guju
         # unit options/commands/current step behind.
         battle.select_option("hansan")
-        page.wait_for_function("document.querySelector('[data-testid=scenario-id]').textContent.includes('HANSAN')")
+        page.wait_for_function("document.querySelector('[data-testid=scenario-id]')?.textContent.includes('HANSAN')")
         hansan_units = unit.locator("option").all_text_contents()
         assert hansan_units
         assert set(guju_units).isdisjoint(set(hansan_units))
