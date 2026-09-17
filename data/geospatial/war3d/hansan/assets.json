@@ -1,0 +1,38 @@
+{
+  "battle": "hansan",
+  "scenario_ref": "scenarios/imjin_hansan_1592/hansan_dem_naval.json",
+  "sources": [
+    "data/geospatial/Copernicus_DSM_N34_E128.tif"
+  ],
+  "resolution_km": 0.1,
+  "vertical_exaggeration_note": "vertical exaggeration is a viewer presentation choice, not a terrain claim",
+  "provenance": {
+    "elevation": "Copernicus DEM GLO-30 (modern surface model)",
+    "terrain_classes": "war_sim.geogrid classification of modern elevation; NOT historical 11th/16th-century land cover",
+    "coastline": "modern DEM-derived where sea_level is set; modern shoreline, not the historical shoreline"
+  },
+  "geo": {
+    "crs": "EPSG:4326",
+    "lon_min": 128.3,
+    "lon_max": 128.6,
+    "lat_min": 34.75,
+    "lat_max": 34.95,
+    "cell_km": 0.1,
+    "row0_is_north": true,
+    "width": 274,
+    "height": 221
+  },
+  "elevation_stats": {
+    "min_m": -6.6,
+    "max_m": 620.9,
+    "mean_m": 45.0
+  },
+  "terrain_summary": {
+    "hills": 8322,
+    "plains": 18560,
+    "sea": 31858,
+    "marsh": 1586,
+    "mountain": 228
+  },
+  "view_contract": "view-layer asset; must never be used to derive or mutate simulation truth"
+}

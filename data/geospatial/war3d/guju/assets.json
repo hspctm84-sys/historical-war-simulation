@@ -1,0 +1,38 @@
+{
+  "battle": "guju",
+  "scenario_ref": "scenarios/goryeo_khitan_1019/guju_dem_validation.json",
+  "sources": [
+    "data/geospatial/Copernicus_DSM_N39_E125.tif",
+    "data/geospatial/Copernicus_DSM_N40_E125.tif"
+  ],
+  "resolution_km": 0.1,
+  "vertical_exaggeration_note": "vertical exaggeration is a viewer presentation choice, not a terrain claim",
+  "provenance": {
+    "elevation": "Copernicus DEM GLO-30 (modern surface model)",
+    "terrain_classes": "war_sim.geogrid classification of modern elevation; NOT historical 11th/16th-century land cover",
+    "coastline": "modern DEM-derived where sea_level is set; modern shoreline, not the historical shoreline"
+  },
+  "geo": {
+    "crs": "EPSG:4326",
+    "lon_min": 125.0,
+    "lon_max": 125.6,
+    "lat_min": 39.7,
+    "lat_max": 40.3,
+    "cell_km": 0.1,
+    "row0_is_north": true,
+    "width": 512,
+    "height": 663
+  },
+  "elevation_stats": {
+    "min_m": 2.0,
+    "max_m": 1140.1,
+    "mean_m": 245.7
+  },
+  "terrain_summary": {
+    "mountain": 63612,
+    "hills": 176271,
+    "plains": 99384,
+    "marsh": 189
+  },
+  "view_contract": "view-layer asset; must never be used to derive or mutate simulation truth"
+}
