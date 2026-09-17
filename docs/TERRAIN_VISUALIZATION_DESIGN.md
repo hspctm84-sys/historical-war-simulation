@@ -242,7 +242,13 @@ The existing design surface (`SYSTEM_IMPROVEMENT_ORDER.md` S0–S6, `IMPROVEMENT
 
 **Remaining phases:**
 
-- **V1.0c (the only network-dependent step)** — vendor `three@0.160.0` (~600 KB) and Leaflet locally, then the three.js renderer that consumes the assets + animator (`viewer/war3d/war3d.js`, scene/camera/unit sprites/contact FX). Cannot be produced or verified in this session (all egress blocked); it is the single human action needed to unlock a zero-network build. Until then the logic core is complete, deterministic and tested headlessly.
+- ✅ **V1.0c — tactical terrain replay (user-requested upgrade).** `viewer/war3d/canvas2d_viewer.html` rewrote the replay around the user's three points:
+  - **"전개가 너무 빠르다" (too fast)** → day-paced playback: default 0.5 simulated days/real second at 1x, with 0.25x/0.5x/1x/2x/4x speed buttons and per-day step buttons (◀ day / day ▶).
+  - **"지도가 너무 크다" (map too big)** → the camera auto-fits the **tactical bounding box** of every unit position in the run (all snapshots + start), so the whole battle fills the frame instead of three specks on a 51×66 km grid; wheel zoom, drag pan, `[fit]` recall.
+  - **"움직이는 원리" (the movement principle)** → the route **is** the engine's terrain-cost Dijkstra path, now **coloured by the terrain class each waypoint crosses**, with mountain cells hatched as high-cost and white direction arrows along the march. Units render as **formations** of many soldiers heading along the path tangent, sized by survivors computed from the engine's own casualty accounting (`killed+wounded+captured+routed`) — the losing side's formation visibly shrinks (20 → 16 dots after the Guju battle).
+  - Personnel fix discovered while building this: snapshots carry `personnel_scenario` + `casualties_*`, never a live personnel count; survivors must be derived as `personnel_scenario − Σlosses`.
+  - Terrain is read from `scenario.grid.rows` — the engine's authoritative classification — not re-derived, so the view can never disagree with the simulation.
+  - Verified headlessly (`tests/integration/test_war3d_canvas_viewer.py`, 9/9): camera fits the tactical box; formations scale with losses; survivors decrease; all prior contract assertions still hold (24/24 exact arrivals, cues == combat events, byte-deterministic, 0 external requests).
 - **V1.1** — Hansan naval unit silhouettes on the water mask; camera follow of engagements.
 - **V1.2 (optional data)** — one-time land-cover + water raster acquisition (licence-verified) to replace the DEM-derived forest/water assumptions; provenance tags updated. The current terrain summary contains **zero forest cells** (Guju: mountain 63 612 / hills 176 271 / plains 99 384 / marsh 189), which is the clearest remaining visual-vs-engine mismatch — the engine defines a `forest` class no battle window currently uses.
 - **S5 (video, later)** — reuse V1 assets: fixed-time rendering of a saved run, camera/annotation manifest, FFmpeg encode, baseline-vs-IF comparison video. V1 is deliberately designed so S5 only adds a camera track and an encoder.
@@ -265,7 +271,8 @@ The existing design surface (`SYSTEM_IMPROVEMENT_ORDER.md` S0–S6, `IMPROVEMENT
 - Run inspected: `RUN-SCN-GUJU-1019-DEM-VALIDATION-ead7f5ea2d01` (manifest/scenario/events/snapshots).
 - Key code: `src/war_sim/engine.py` (routing, movement, contact), `combat.py` (loss partition), `geogrid.py` (DEM→terrain classes), `terrain.py` (cost table).
 - Key docs: `docs/SYSTEM_IMPROVEMENT_ORDER.md`, `docs/CANONICAL_INTEGRATION_STATE.md`, `docs/ENGINE_STATUS.md`, `D:/AI/outputs/docs/war-sim-audit-20260906/IMPROVEMENT_PROPOSAL.md`.
-- Test evidence: **331 passed / 2 skipped / 0 failed** (12 new tests added this session; zero regressions).
+- Test evidence: **340 passed / 2 skipped / 0 failed** (20 new tests this session; zero regressions).
+- Headless rendering: 9 canvas tests run the real page in the local chrome-headless-shell (no network); 8 tactical frames captured to `D:/AI/project_j/research_notes/war-sim-viz/tactical/`.
 - Replay-contract validation: `scripts/validate_replay_contract.py` — 6/6 PASS against the canonical Guju run.
 - Assets built: `data/geospatial/war3d/{guju,hansan}/` (100 m elevation matrix, hillshade, terrain tint, sea mask, manifest).
-- Animator: `viewer/war3d/path_animator.js`, verified via `tests/integration/test_path_animator.py` (5/5 PASS, node/vm, no browser).
+- Offline replay: `scripts/build_war3d_bundle.py` → `viewer/war3d/run_bundle.js`; open `viewer/war3d/canvas2d_viewer.html` (textures embedded as data: URIs, zero external requests).
