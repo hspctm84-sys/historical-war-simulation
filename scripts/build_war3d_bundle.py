@@ -1,9 +1,11 @@
 """Build an offline replay bundle for viewer/war3d/canvas2d_viewer.html.
 
 Emits run_bundle.js: window.WAR3D_BUNDLE = { scenario, events, unit_snapshots,
-terrainTintUrl, hillshadeUrl }. The viewer is then 100% offline — no CDN, no
-live tiles — because every byte comes from saved run data + war3d terrain
-assets that are already on disk.
+elevation, terrainGeo }. The viewer renders the DEM height field as a shaded
+3D surface itself (pure Canvas 2D), so the bundle carries a downsampled
+elevation matrix rather than raster textures — the page is then 100% offline
+(no CDN, no live tiles, no image origins) because every byte comes from saved
+run data + the war3d DEM that is already on disk.
 
 Usage:
   python scripts/build_war3d_bundle.py \
@@ -30,19 +32,17 @@ BATTLE_ASSETS = {
 }
 
 
-def file_url(p: Path) -> str:
-    return p.as_uri()
-
-
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Build offline war3d replay bundle.")
     ap.add_argument("--run", required=True, help="saved run directory")
     ap.add_argument("--battle", required=True, choices=sorted(BATTLE_ASSETS))
     ap.add_argument("--outdir", default=None,
                     help="where to write run_bundle.js (default: viewer/war3d)")
-    ap.add_argument("--no-embed", action="store_true",
-                    help="keep textures as file:// URLs instead of data: URIs "
-                         "(canvas.toDataURL is then blocked by origin tainting)")
+    ap.add_argument("--elev-km", type=float, default=0.25,
+                    help="resolution of the bundled DEM in km (default 0.25; "
+                         "the full 100 m matrix is downsampled nearest-neighbour "
+                         "to keep the bundle small — the viewer shades the mesh "
+                         "itself, so no raster texture is needed)")
     args = ap.parse_args(argv)
 
     run_dir = Path(args.run)
@@ -62,32 +62,54 @@ def main(argv=None) -> int:
         return 3
 
     asset_dir = ROOT / "data" / "geospatial" / "war3d" / BATTLE_ASSETS[args.battle]
-    tint, hill = asset_dir / "terrain_tint.png", asset_dir / "hillshade.png"
-    for p in (tint, hill):
-        if not p.exists():
-            print(f"ERROR: terrain asset missing: {p}\n"
-                  f"       run scripts/build_war3d_terrain.py {args.battle} first",
-                  file=sys.stderr)
-            return 4
+    elev_path = asset_dir / "elev_matrix.json"
+    if not elev_path.exists():
+        print(f"ERROR: terrain asset missing: {elev_path}\n"
+              f"       run scripts/build_war3d_terrain.py {args.battle} first",
+              file=sys.stderr)
+        return 4
 
-    # Textures are embedded as data: URIs so the page and its images share one
-    # origin — otherwise chrome-headless-shell taints the canvas and blocks
-    # toDataURL (headless verification needs pixel readback). This also makes
-    # the bundle a single self-contained file: copy it anywhere and it plays.
-    def texture(p: Path) -> str:
-        if args.no_embed:
-            return file_url(p)
-        b64 = p.read_bytes()
-        import base64
-        return "data:image/png;base64," + base64.b64encode(b64).decode("ascii")
+    full = json.loads(elev_path.read_text(encoding="utf-8"))
+    fgeo, fmat = full["geo"], full["elevation_m"]
+    # the DEM window MUST cover the same bounds as the scenario grid, or the
+    # viewer's grid->DEM lookup would silently misplace the relief.
+    for key in ("lon_min", "lon_max", "lat_min", "lat_max", "row0_is_north"):
+        if abs(float(fgeo[key]) - float(scenario["grid"]["geo"][key])) > 1e-9:
+            print(f"ERROR: DEM geo.{key} ({fgeo[key]}) does not match the "
+                  f"scenario grid ({scenario['grid']['geo'][key]}); the relief "
+                  f"would not align with the simulation truth", file=sys.stderr)
+            return 5
+
+    # Nearest-neighbour downsample to --elev-km. Bounds-exact: output cell i
+    # samples the source cell whose centre shares the same relative position,
+    # so the four corners of the window are preserved exactly.
+    fw, fh = int(fgeo["width"]), int(fgeo["height"])
+    tw = max(2, int(round(fw * float(fgeo["cell_km"]) / args.elev_km)))
+    th = max(2, int(round(fh * float(fgeo["cell_km"]) / args.elev_km)))
+
+    def sample(i: int, j: int) -> float:
+        sx = min(fw - 1, int(round(i * (fw - 1) / (tw - 1))))
+        sy = min(fh - 1, int(round(j * (fh - 1) / (th - 1))))
+        return round(float(fmat[sy][sx]), 1)
+
+    values = [sample(i, j) for j in range(th) for i in range(tw)]
+    elevation = {
+        "width": tw,
+        "height": th,
+        "cell_km": args.elev_km,
+        "row0_is_north": True,
+        "min_m": min(values),
+        "max_m": max(values),
+        # flat row-major (north-up, east+): the viewer indexes [y*W + x]
+        "values": values,
+    }
 
     bundle = {
         "run_id": run_dir.name,
         "scenario": scenario,
         "events": events,
         "unit_snapshots": snapshots,
-        "terrainTintUrl": texture(tint),
-        "hillshadeUrl": texture(hill),
+        "elevation": elevation,
         "terrainGeo": json.loads((asset_dir / "assets.json").read_text(
             encoding="utf-8"))["geo"],
     }
@@ -97,7 +119,8 @@ def main(argv=None) -> int:
     out = outdir / "run_bundle.js"
     out.write_text(
         "// AUTO-GENERATED by scripts/build_war3d_bundle.py — offline replay bundle.\n"
-        "// Contains an immutable saved run + local terrain asset URLs only.\n"
+        "// Contains an immutable saved run + a downsampled local DEM (view layer\n"
+        "// only; never used to derive or mutate simulation truth).\n"
         "window.WAR3D_BUNDLE = " + json.dumps(bundle, ensure_ascii=False) + ";\n",
         encoding="utf-8")
 
@@ -106,8 +129,9 @@ def main(argv=None) -> int:
     print(f"bundle -> {out}")
     print(f"  run {run_dir.name}: {len(scenario['units'])} units, "
           f"{scenario['max_steps']} steps, {len(events)} events, {n_combat} combat")
-    print(f"  terrain: {tint.name} + {hill.name}")
-    print(f"  open: {(outdir / 'canvas2d_viewer.html').as_uri()}")
+    print(f"  terrain: DEM {fw}x{fh} @ {fgeo['cell_km']} km -> {tw}x{th} "
+          f"@ {args.elev_km} km ({min(values):.1f}..{max(values):.1f} m)")
+    print(f"  open: {(outdir / 'canvas2d_viewer.html').resolve().as_uri()}")
     return 0
 
 

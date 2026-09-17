@@ -40,15 +40,18 @@
                           = 0.5 simulated days per real second, step buttons)
     2. "map too big"   -> camera auto-fits the tactical bounding box of ALL
                           unit positions in the run; wheel zoom + drag pan
-    3. "movement principle" -> the route is the engine's own terrain-cost
-                          Dijkstra path; each segment is COLORED BY THE
-                          TERRAIN CLASS IT CROSSES, so you can see *why* the
-                          column takes that line. Units render as FORMATIONS
+    3. "real terrain"  -> the Copernicus DEM is rendered as a SHADED 3D
+                          height-field mesh (pure Canvas 2D, no WebGL): armies
+                          march OVER actual mountain ranges and the movement
+                          principle is visible because each route segment is
+                          COLOURED BY THE TERRAIN CLASS IT CROSSES — plains
+                          cheap, mountain avoided. Units render as FORMATIONS
                           (many soldiers, deterministic), heading along the
                           path tangent, sized by personnel.
 
   Truth contract (unchanged, binding): positions come only from the immutable
-  saved run; the renderer never mutates or invents state. Terrain is read from
+  saved run; the renderer never mutates or invents state. Terrain GEOMETRY is
+  the Copernicus DEM (view layer only) and terrain CLASSES are read from
   scenario.grid.rows (the engine's authoritative classification).
   Bundle: window.WAR3D_BUNDLE (scripts/build_war3d_bundle.py).
 -->
@@ -77,6 +80,53 @@
   var CELL_KM = grid.geo.cell_km || 1.0;
   var CELL_PX = 16;                       // world px per grid cell
   var WORLD_W = NX * CELL_PX, WORLD_H = NY * CELL_PX;
+
+  // ------------------------------------------------- real terrain relief
+  // The DEM height field from data/geospatial/war3d/<battle>/elev_matrix.json
+  // (Copernicus GLO-30 @100 m, downsampled for the bundle). Terrain is STATIC,
+  // so the shaded height field is rendered ONCE to an offscreen canvas; only
+  // units/FX animate. This is a real 3D surface in pure Canvas 2D: the world is
+  // a height-field MESH, every surface point is projected with a fixed tilt +
+  // vertical exaggeration, and each quad is lit from az 315 / alt 45 (the same
+  // light direction as the pipeline hillshade) using its own 3D normal — so the
+  // shading follows the geometry that is actually drawn. Peak -> valley reads
+  // as actual mountain shape, not a flat colour.
+  var ELEV = (B.elevation && B.elevation.values) || null;  // flat row-major, north-up, metres
+  var ELEV_W = ELEV ? B.elevation.width : 0;
+  var ELEV_H = ELEV ? B.elevation.height : 0;
+  var VEXAG = 5.0;                                          // vertical exaggeration
+  var TILT = 0.62;                                          // radians; surface lean
+  var sinT = Math.sin(TILT), cosT = Math.cos(TILT);
+  var KZ = VEXAG * 0.06;                                    // 3D px per metre
+  // the tallest peak lifts the surface above the world canvas origin; pad
+  // the world downward by that much so summits are never clipped
+  var PAD_TOP = ELEV
+    ? Math.ceil((B.elevation.max_m || 0) * KZ * sinT) + 16
+    : 16;
+  // mesh step in grid units = DEM cell size / engine cell size, so mesh
+  // corners land exactly on DEM samples (no oversampling, adapts per battle)
+  var MESH = ELEV ? Math.max(0.05, (B.elevation.cell_km || 0.25) / CELL_KM) : 0.25;
+
+  // elevation at continuous grid coords. (gx,gy) are cell-CENTRE coords: cell n
+  // spans grid [n-0.5, n+0.5], so the map is bounds-exact and clamps at edges.
+  function elevAt(gx, gy) {
+    if (!ELEV) return 0;
+    var cx = Math.round(gx * (ELEV_W - 1) / (NX - 1));
+    var cy = Math.round(gy * (ELEV_H - 1) / (NY - 1));
+    if (cx < 0) cx = 0; else if (cx > ELEV_W - 1) cx = ELEV_W - 1;
+    if (cy < 0) cy = 0; else if (cy > ELEV_H - 1) cy = ELEV_H - 1;
+    return ELEV[cy * ELEV_W + cx];
+  }
+
+  // 3D surface point (grid x,y + its elevation) -> oblique world px. x stays
+  // world-east; y compresses by cosT and the height lifts it by sinT*vexag*metres.
+  // The SAME transform is used for terrain, routes, formations and FX, so
+  // everything sits on one surface.
+  function projX(gx) { return (gx + 0.5) * CELL_PX; }
+  function projY(gx, gy, elev) {
+    return PAD_TOP + (gy + 0.5) * CELL_PX * cosT - elev * KZ * sinT;
+  }
+  function projPt(gx, gy) { return { x: projX(gx), y: projY(gx, gy, elevAt(gx, gy)) }; }
 
   // engine-authoritative terrain palette (matches TERRAIN_RGB in the pipeline)
   var TERRAIN = {
@@ -111,28 +161,45 @@
   var cam = { scale: 1, ox: 0, oy: 0 };
   var TACTICAL = null;                    // {x0,y0,x1,y1} world-px bbox of the run
 
-  function wpx(x) { return (x + 0.5) * CELL_PX; }        // grid x -> world px
-  function wpy(y) { return (y + 0.5) * CELL_PX; }
+  function wpx(x) { return projX(x); }                    // grid x -> world px
+  function wpy(gx, gy) { return projY(gx, gy, elevAt(gx, gy)); }  // grid (x,y) -> surface px
+
+  // projected unit position on the terrain surface (elev from the DEM)
+  function unitWorld(u, tt) {
+    var p = WarSimPathAnimator.positionAt(anim, u.unit_id, tt);
+    if (!p) return null;
+    var e = elevAt(p[0], p[1]);
+    return { x: projX(p[0]), y: projY(p[0], p[1], e), elev: e, gx: p[0], gy: p[1] };
+  }
+
   function toScreen(wx, wy) {
     return { x: (wx - cam.ox) * cam.scale + cv.width / 2,
              y: (wy - cam.oy) * cam.scale + cv.height / 2 };
   }
   function kmToScreenPx(km) { return km * CELL_PX * cam.scale / CELL_KM; }
+  function kmToWorldPx(km) { return km * CELL_PX / CELL_KM; }  // world px (pre-camera)
 
-  // tactical bbox over every unit position in the whole run (incl. start)
+  // tactical bbox over every projected unit position in the whole run
   (function computeTacticalBox() {
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    function stretch(gx, gy) {
-      var wx = wpx(gx), wy = wpy(gy);
-      if (wx < x0) x0 = wx; if (wy < y0) y0 = wy;
-      if (wx > x1) x1 = wx; if (wy > y1) y1 = wy;
+    function stretch(u, tt) {
+      var w = unitWorld(u, tt);
+      if (!w) return;
+      if (w.x < x0) x0 = w.x; if (w.y < y0) y0 = w.y;
+      if (w.x > x1) x1 = w.x; if (w.y > y1) y1 = w.y;
     }
-    scenario.units.forEach(function (u) { stretch(u.position_x, u.position_y); });
-    B.unit_snapshots.forEach(function (s) {
-      s.units.forEach(function (u) { stretch(u.position_x, u.position_y); });
+    var samples = [];
+    for (var k = 0; k <= W; k += 0.25) samples.push(k);
+    scenario.units.forEach(function (u) {
+      samples.forEach(function (tt) { stretch(u, Math.min(tt, W)); });
     });
-    var pad = 6 * CELL_PX;
-    TACTICAL = { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
+    var pad = 7 * CELL_PX;
+    // horizontal context: the camera is height-limited for a north-south
+    // battle, so wide side padding costs nothing and shows the ranges the
+    // army is marching through instead of empty background
+    var bh = y1 - y0;
+    var padX = Math.max(pad, 0.4 * bh);
+    TACTICAL = { x0: x0 - padX, y0: y0 - pad, x1: x1 + padX, y1: y1 + pad };
   })();
 
   function fitCamera() {
@@ -144,11 +211,12 @@
   fitCamera();
 
   // ------------------------------------------------------------- terrain
-  // pre-render terrain + relief to an offscreen world canvas once
+  // offscreen world canvas: engine terrain classes tint the surface, and
+  // where the DEM is present the land is lifted into a shaded 3D height
+  // field so mountains read as actual shape, not a flat colour.
   var world = document.createElement("canvas");
-  world.width = WORLD_W; world.height = WORLD_H;
+  world.width = WORLD_W; world.height = WORLD_H + PAD_TOP;
   var wctx = world.getContext("2d");
-  var imgHill = null;
 
   function terrainClassAt(gx, gy) {
     if (!TERRAIN_ROWS) return "plains";
@@ -157,42 +225,103 @@
     return TERRAIN_ROWS[cy][cx];
   }
 
+  // light direction for the relief, in (east, south, up) world-px space:
+  // az 315 deg (northwest), alt 45 deg — same light as the pipeline hillshade.
+  var LIGHT = { x: -0.5, y: -0.5, z: 0.7071067811865476 };
+  var ROCK = [120, 112, 104];   // cross-section curtain colour
+
+  // Lambertian brightness of a mesh quad whose 3D edge vectors are
+  // u = (S,0,de_x*KZ) and v = (0,S,de_y*KZ), S = mesh step in world px.
+  function quadShade(de_x, de_y, S) {
+    var ux = S, uy = 0, uz = de_x * KZ;
+    var vx = 0, vy = S, vz = de_y * KZ;
+    var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    var nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    var hs = (nx * LIGHT.x + ny * LIGHT.y + nz * LIGHT.z) / (nl || 1);
+    return hs < 0 ? 0 : hs;
+  }
+
   function paintTerrain() {
     wctx.fillStyle = "#0b0f14";
     wctx.fillRect(0, 0, WORLD_W, WORLD_H);
-    if (TERRAIN_ROWS) {
-      for (var y = 0; y < NY; y++) {
-        var row = TERRAIN_ROWS[y];
-        for (var x = 0; x < NX; x++) {
-          var c = TERRAIN[row[x]] || TERRAIN.plains;
-          wctx.fillStyle = "rgb(" + c.rgb.join(",") + ")";
-          wctx.fillRect(x * CELL_PX, y * CELL_PX, CELL_PX, CELL_PX);
+
+    if (!ELEV) {
+      // no DEM in the bundle: flat engine terrain classes (authoritative truth)
+      if (TERRAIN_ROWS) {
+        for (var y = 0; y < NY; y++) {
+          var row = TERRAIN_ROWS[y];
+          for (var x = 0; x < NX; x++) {
+            var c = TERRAIN[row[x]] || TERRAIN.plains;
+            wctx.fillStyle = "rgb(" + c.rgb.join(",") + ")";
+            wctx.fillRect(x * CELL_PX, y * CELL_PX, CELL_PX, CELL_PX);
+          }
         }
       }
+      return;
     }
-    // relief overlay (hillshade) for readable elevation
-    if (imgHill) {
-      wctx.save();
-      wctx.globalAlpha = 0.5;
-      wctx.globalCompositeOperation = "overlay";
-      wctx.drawImage(imgHill, 0, 0, WORLD_W, WORLD_H);
-      wctx.restore();
-    }
-    // terrain cost hatching: mountains are visibly costly to cross
-    wctx.save();
-    wctx.strokeStyle = "rgba(20,20,30,0.35)";
-    wctx.lineWidth = 1;
-    for (var y2 = 0; y2 < NY; y2++) {
-      for (var x2 = 0; x2 < NX; x2++) {
-        if (TERRAIN_ROWS[y2][x2] !== "mountain") continue;
-        var px = x2 * CELL_PX, py = y2 * CELL_PX;
+
+    // projected y of every mesh corner (shared by adjacent quads -> the mesh
+    // is watertight; no gaps between cells).
+    var MX = Math.round(NX / MESH) + 1, MY = Math.round(NY / MESH) + 1;
+    var sx = new Float64Array(MX), sy = new Float64Array(MY);
+    for (var i = 0; i < MX; i++) sx[i] = -0.5 + i * MESH;
+    for (var j = 0; j < MY; j++) sy[j] = -0.5 + j * MESH;
+    var py = new Float64Array(MX * MY);
+    for (var j = 0; j < MY; j++)
+      for (var i = 0; i < MX; i++)
+        py[j * MX + i] = projY(sx[i], sy[j], elevAt(sx[i], sy[j]));
+
+    // height-field mesh, painted back-to-front (north first): southern peaks
+    // are drawn later and occlude the land behind them — the oblique
+    // projection's hidden-surface removal.
+    var S = MESH * CELL_PX;
+    for (var j = 0; j < MY - 1; j++) {
+      for (var i = 0; i < MX - 1; i++) {
+        var e00 = elevAt(sx[i], sy[j]);
+        var b = 0.34 + 0.72 * quadShade(
+          elevAt(sx[i + 1], sy[j]) - e00,
+          elevAt(sx[i], sy[j + 1]) - e00, S);
+        if (b > 1) b = 1;
+        var tc = TERRAIN[terrainClassAt(sx[i] + MESH / 2, sy[j] + MESH / 2)] || TERRAIN.plains;
+        wctx.fillStyle = "rgb(" + Math.round(tc.rgb[0] * b) + "," +
+                                 Math.round(tc.rgb[1] * b) + "," +
+                                 Math.round(tc.rgb[2] * b) + ")";
+        var x0 = projX(sx[i]), x1 = projX(sx[i + 1]);
         wctx.beginPath();
-        wctx.moveTo(px, py + CELL_PX);
-        wctx.lineTo(px + CELL_PX, py);
-        wctx.stroke();
+        wctx.moveTo(x0, py[j * MX + i]);
+        wctx.lineTo(x1, py[j * MX + i + 1]);
+        wctx.lineTo(x1, py[(j + 1) * MX + i + 1]);
+        wctx.lineTo(x0, py[(j + 1) * MX + i]);
+        wctx.closePath();
+        wctx.fill();
       }
     }
-    wctx.restore();
+
+    // cross-section curtains on the front (south) and side (east/west)
+    // boundaries: the landmass reads as solid rock down to the world bottom,
+    // and nothing but sky/rock is ever visible behind the surface.
+    var BASE_Y = WORLD_H + PAD_TOP;   // curtains reach the world bottom
+    function curtain(x0, x1, y0, y1, nx, ny) {
+      var hs = nx * LIGHT.x + ny * LIGHT.y;            // wall faces horizontal dir
+      var b = 0.34 + 0.72 * (hs < 0 ? 0 : hs);
+      wctx.fillStyle = "rgb(" + Math.round(ROCK[0] * b) + "," +
+                               Math.round(ROCK[1] * b) + "," +
+                               Math.round(ROCK[2] * b) + ")";
+      wctx.beginPath();
+      wctx.moveTo(x0, y0); wctx.lineTo(x1, y1);
+      wctx.lineTo(x1, BASE_Y); wctx.lineTo(x0, BASE_Y);
+      wctx.closePath();
+      wctx.fill();
+    }
+    for (var i2 = 0; i2 < MX - 1; i2++)            // south edge (faces south: +Y)
+      curtain(projX(sx[i2]), projX(sx[i2 + 1]),
+              py[(MY - 1) * MX + i2], py[(MY - 1) * MX + i2 + 1], 0, 1);
+    for (var j2 = 0; j2 < MY - 1; j2++) {           // east (+X) and west (-X)
+      curtain(projX(sx[MX - 1]), projX(sx[MX - 1]),
+              py[j2 * MX + MX - 1], py[(j2 + 1) * MX + MX - 1], 1, 0);
+      curtain(projX(sx[0]), projX(sx[0]),
+              py[j2 * MX], py[(j2 + 1) * MX], -1, 0);
+    }
   }
 
   // ------------------------------------------------------------ helpers
@@ -223,7 +352,10 @@
     var a = WarSimPathAnimator.positionAt(anim, u.unit_id, Math.max(0, tt - e));
     var b = WarSimPathAnimator.positionAt(anim, u.unit_id, Math.min(W, tt + e));
     if (!a || !b || (a[0] === b[0] && a[1] === b[1])) return null;
-    return Math.atan2(-(b[1] - a[1]), b[0] - a[0]); // screen y is down
+    // tangent of the ROUTE AS DRAWN (projected onto the tilted surface), so
+    // the formation faces along the visible line of march
+    var pa = projPt(a[0], a[1]), pb = projPt(b[0], b[1]);
+    return Math.atan2(pb.y - pa.y, pb.x - pa.x); // screen y is down
   }
 
   var FX_DUR = 0.9;
@@ -255,7 +387,21 @@
   }
 
   // route coloured by the terrain class each waypoint crosses -> the
-  // *principle* of the movement is visible: plains cheap, mountain avoided
+  // *principle* of the movement is visible: plains cheap, mountain avoided.
+  // Segments are subdivided and every sample lifted onto the surface, so the
+  // line follows the relief instead of cutting through mountains.
+  function surfacePolyline(a, b) {
+    var d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    var n = Math.max(1, Math.ceil(d / 0.35));          // ~350 m between samples
+    var pts = [];
+    for (var k = 0; k <= n; k++) {
+      var gx = a[0] + (b[0] - a[0]) * (k / n);
+      var gy = a[1] + (b[1] - a[1]) * (k / n);
+      pts.push(projPt(gx, gy));
+    }
+    return pts;
+  }
+
   function drawRoutes() {
     var travelled = t;
     scenario.units.forEach(function (u) {
@@ -270,13 +416,14 @@
         ctx.setLineDash(dim ? [3, 5] : []);
         for (var i = 1; i < s.pts.length; i++) {
           var a = s.pts[i - 1], b = s.pts[i];
-          var tc = TERRAIN[terrainClassAt(a[0], a[1])] || TERRAIN.plains;
+          var tc = TERRAIN[terrainClassAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)] || TERRAIN.plains;
           // brighten the terrain colour so the route reads on the map
           ctx.strokeStyle = "rgb(" +
             tc.rgb.map(function (v) { return Math.min(255, v + 70); }).join(",") + ")";
+          var pts = surfacePolyline(a, b);
           ctx.beginPath();
-          ctx.moveTo(wpx(a[0]), wpy(a[1]));
-          ctx.lineTo(wpx(b[0]), wpy(b[1]));
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (var q = 1; q < pts.length; q++) ctx.lineTo(pts[q].x, pts[q].y);
           ctx.stroke();
         }
         ctx.restore();
@@ -299,9 +446,11 @@
       while (acc + 0.9 < Math.min(dist, acc + seg)) {   // every ~0.9 cell
         var r = (Math.min(dist, acc + seg) - acc) / seg;
         var mx = a[0] + (b[0] - a[0]) * r, my = a[1] + (b[1] - a[1]) * r;
-        var ang = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+        var pa = projPt(a[0], a[1]), pb = projPt(b[0], b[1]);
+        var ang = Math.atan2(pb.y - pa.y, pb.x - pa.x);  // visible tangent
+        var mp = projPt(mx, my);
         ctx.save();
-        ctx.translate(wpx(mx), wpy(my));
+        ctx.translate(mp.x, mp.y);
         ctx.rotate(ang);
         ctx.fillStyle = "rgba(255,255,255,0.9)";
         ctx.beginPath();
@@ -320,7 +469,7 @@
   function drawFormation(u) {
     var p = WarSimPathAnimator.positionAt(anim, u.unit_id, t);
     if (!p) return;
-    var cx = wpx(p[0]), cy = wpy(p[1]);
+    var cx = wpx(p[0]), cy = wpy(p[0], p[1]);          // on the surface
     var per = personnelAt(u, t);
     var frac = Math.max(per, 1) / Math.max(u.personnel_scenario, 1);
     var n = Math.max(6, Math.min(48, Math.round(14 * Math.sqrt(frac) + 6)));
@@ -387,7 +536,7 @@
       var a = B.unit_snapshots[c.step - 1].units.filter(function (z) {
         return z.unit_id === c.payload.attacker_loss.unit_id; })[0];
       if (!a) return;
-      var s0 = toScreen(wpx(a.position_x), wpy(a.position_y));
+      var s0 = toScreen(wpx(a.position_x), wpy(a.position_x, a.position_y));
       var R = kmToScreenPx(2.2);
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -425,14 +574,17 @@
       ctx.strokeStyle = "rgba(255,255,255,0.4)";
       ctx.setLineDash([3, 4]);
       ctx.lineWidth = 1.2;
+      // a circle on the tilted ground plane projects to an ellipse
+      var ca = projPt(a.position_x, a.position_y);
+      var R = kmToWorldPx(grid.engagement_radius_km);
       ctx.beginPath();
-      ctx.arc(wpx(a.position_x), wpy(a.position_y), kmToScreenPx(grid.engagement_radius_km), 0, Math.PI * 2);
+      ctx.ellipse(ca.x, ca.y, R, R * cosT, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.strokeStyle = "rgba(255,205,130,0.85)";
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(wpx(a.position_x), wpy(a.position_y));
-      ctx.lineTo(wpx(d.position_x), wpy(d.position_y));
+      ctx.moveTo(ca.x, ca.y);
+      ctx.lineTo(wpx(d.position_x), wpy(d.position_x, d.position_y));
       ctx.stroke();
       ctx.restore();
     });
@@ -522,9 +674,10 @@
               c.name + " &nbsp; ";
     });
     html += "<br><b>route colour</b> = terrain crossed (cost)<br>" +
-            "<b>mountain hatch</b> = high movement cost<br>" +
+            "<b>shaded relief</b> = Copernicus DEM, az-315 light<br>" +
+            "<b>rock curtain</b> = elevation cross-section at the map edge<br>" +
             "<b>white arrows</b> = direction of march<br>" +
-            "<b>dashed circle</b> = engagement radius (" + grid.engagement_radius_km + " km)<br>" +
+            "<b>dashed ellipse</b> = engagement radius (" + grid.engagement_radius_km + " km)<br>" +
             "wheel=zoom · drag=pan · [fit]=tactical box";
     legend.innerHTML = html;
   })();
@@ -534,21 +687,23 @@
     setTime: function (tt) { t = Math.max(0, Math.min(W, tt)); render(); return t; },
     getTime: function () { return t; },
     // pixel coords are reported in WORLD px (camera-independent), so the
-    // contract test compares truth positions without depending on the camera
+    // contract test compares truth positions without depending on the camera.
+    // Both unitPixel and snapshotPixel run through the SAME relief projection,
+    // so a unit and its snapshot land on the identical surface point.
     unitPixel: function (uid) {
       var p = WarSimPathAnimator.positionAt(anim, uid, t);
-      return p ? { x: wpx(p[0]), y: wpy(p[1]) } : null;
+      return p ? { x: wpx(p[0]), y: wpy(p[0], p[1]) } : null;
     },
-    expectedPixel: function (gx, gy) { return { x: wpx(gx), y: wpy(gy) }; },
+    expectedPixel: function (gx, gy) { return { x: wpx(gx), y: wpy(gx, gy) }; },
     snapshotPixel: function (uid, step) {
       var s = B.unit_snapshots[step - 1].units.filter(function (z) { return z.unit_id === uid; })[0];
-      return s ? { x: wpx(s.position_x), y: wpy(s.position_y) } : null;
+      return s ? { x: wpx(s.position_x), y: wpy(s.position_x, s.position_y) } : null;
     },
     cues: function () {
       return activeCues(t).map(function (c) {
         var a = B.unit_snapshots[c.ev.step - 1].units.filter(function (z) {
           return z.unit_id === c.ev.payload.attacker_loss.unit_id; })[0];
-        return { step: c.ev.step, x: wpx(a.position_x), y: wpy(a.position_y),
+        return { step: c.ev.step, x: wpx(a.position_x), y: wpy(a.position_x, a.position_y),
                  intensity: c.ev.payload.intensity };
       });
     },
@@ -563,20 +718,15 @@
     camera: function () { return { scale: cam.scale, ox: cam.ox, oy: cam.oy }; },
     tacticalBox: function () { return TACTICAL; },
     dataURL: function () { return cv.toDataURL(); },
-    ready: function () { return !!(world && (imgHill || TERRAIN_ROWS)); },
+    ready: function () { return !!(world && paintTerrain.done); },
     canvasSize: function () { return { w: cv.width, h: cv.height }; }
   };
 
-  // terrain paints immediately; hillshade refines when loaded
+  // the relief mesh shades itself — no raster texture, no image load, no
+  // origin tainting: the page and its canvas share one origin by construction.
+  paintTerrain.done = true;
   paintTerrain();
   render();
-  var hillUrl = B.hillshadeUrl;
-  if (hillUrl) {
-    var im = new Image();
-    im.onload = function () { imgHill = im; paintTerrain(); render(); };
-    im.onerror = function () { render(); };
-    im.src = hillUrl;
-  }
   requestAnimationFrame(frame);
 })();
 </script>
