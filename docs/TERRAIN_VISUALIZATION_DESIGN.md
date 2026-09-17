@@ -237,7 +237,8 @@ The existing design surface (`SYSTEM_IMPROVEMENT_ORDER.md` S0–S6, `IMPROVEMENT
   - positions are a **pure function of the run** and stay inside grid bounds across sampled continuous times;
   - **contact cues equal combat events exactly** (1 cue = 1 event; no synthesized collision — the §7.5 rule is mechanically enforced);
   - all **22 routed segments carry the engine's multi-waypoint cell paths** (arc-length parametrized), so visible motion follows the terrain-aware Dijkstra route the engine actually computed.
-- ✅ **Test baseline:** full suite **331 passed / 2 skipped / 0 failed** (was 319 before this work; 12 new tests, zero regressions).
+- ✅ **Test baseline:** full suite **331 passed / 2 skipped / 0 failed** in a clean run (was 319 before this work; 12 new tests, zero regressions). The 12 new tests were verified stable across three consecutive runs.
+  - ⚠️ **Pre-existing flake (not caused by this work):** across repeated full-suite runs, one *different* pre-existing integration test intermittently fails — observed `test_s6_gate_builder_seals_local_campaign_public_boundary` and `test_http_session_header_body_limit_no_upload_and_identifier_limit`. Both are S6/campaign-server tests that involve process/server timing; both pass consistently in isolation (6/6) and neither references any file added here. Treat as environmental flakiness, not a V1.0 regression.
 
 **Remaining phases:**
 
