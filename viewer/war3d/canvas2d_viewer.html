@@ -29,6 +29,7 @@
   <input type="range" id="time" min="0" max="8" step="0.01" value="0">
   <span id="hud"></span>
   <button id="fit">fit</button>
+  <button id="follow" title="engagement-follow camera (zooms to combat; pure function of t)">follow</button>
   <button id="zoomIn">+</button><button id="zoomOut">&minus;</button>
 </div>
 
@@ -57,13 +58,31 @@
 -->
 <script src="../geo.js"></script>
 <script src="path_animator.js"></script>
-<script src="run_bundle.js"></script>
+<script>
+  // Bundle switcher: ?bundle=<name> loads run_bundle_<name>.js; with no
+  // parameter the default run_bundle.js is used. The DEFAULT bundle is never
+  // swapped, so its offline replay contract (units/snapshots, cue counts) and
+  // the pytest expectations built on it stay byte-stable; other battles are
+  // strictly opt-in. document.write during parse is synchronous and works
+  // from file:// (no fetch/CORS), keeping the page 100% offline.
+  (function () {
+    var m = /[?&]bundle=([A-Za-z0-9_-]+)/.exec(location.search || "");
+    var file = m ? "run_bundle_" + m[1] + ".js" : "run_bundle.js";
+    window.__BUNDLE_FILE = file;
+    document.write('<script src="' + file + '"><\/script>');
+  })();
+</script>
 <script>
 (function () {
   "use strict";
 
   var B = window.WAR3D_BUNDLE;
-  if (!B) { document.body.appendChild(document.createTextNode("NO BUNDLE")); return; }
+  if (!B) {
+    document.body.appendChild(document.createTextNode(
+      "NO BUNDLE — expected " + (window.__BUNDLE_FILE || "run_bundle.js") +
+      " (build it with scripts/build_war3d_bundle.py)"));
+    return;
+  }
 
   var cv = document.getElementById("cv");
   var ctx = cv.getContext("2d");
@@ -202,11 +221,72 @@
     TACTICAL = { x0: x0 - padX, y0: y0 - pad, x1: x1 + padX, y1: y1 + pad };
   })();
 
-  function fitCamera() {
-    var bw = TACTICAL.x1 - TACTICAL.x0, bh = TACTICAL.y1 - TACTICAL.y0;
+  function unitByUid(uid) {
+    for (var i = 0; i < scenario.units.length; i++)
+      if (scenario.units[i].unit_id === uid) return scenario.units[i];
+    return null;
+  }
+
+  function fitBox(box) {
+    var bw = box.x1 - box.x0, bh = box.y1 - box.y0;
     cam.scale = Math.min(cv.width / bw, cv.height / bh) * 0.98;
-    cam.ox = (TACTICAL.x0 + TACTICAL.x1) / 2;
-    cam.oy = (TACTICAL.y0 + TACTICAL.y1) / 2;
+    cam.ox = (box.x0 + box.x1) / 2;
+    cam.oy = (box.y0 + box.y1) / 2;
+  }
+  function fitCamera() { fitBox(TACTICAL); }
+
+  // ------------------------------------------------- engagement-follow camera
+  // A PURE function of t (no eased or carried state): around each combat the
+  // view tightens onto the two combatants and holds the tactical fit
+  // elsewhere. Because target(t) is a closed-form expression of t, rendering
+  // stays byte-identical for a given t (the determinism contract). A gaussian
+  // bump per contact makes the zoom smooth and continuous; simultaneous
+  // engagements blend by dominance.
+  var ENGAGE_R = grid.engagement_radius_km || 2.0;
+  var FOLLOW_SIGMA = 0.55;               // days: zoom window per contact
+  var FOLLOW_MINW = 0.02;                // below this weight, hold the fit
+  var followCam = true;                  // default ON; manual pan/zoom turns it off
+
+  // world-px box the camera should frame at time tt, or null for the fit
+  function followTarget(tt) {
+    var best = null, bestW = 0;
+    for (var i = 0; i < anim.contacts.length; i++) {
+      var c = anim.contacts[i];
+      var d = tt - c.step;
+      var w = Math.exp(-(d * d) / (2 * FOLLOW_SIGMA * FOLLOW_SIGMA));
+      if (w > bestW) { bestW = w; best = c; }
+    }
+    if (!best || bestW < FOLLOW_MINW) return null;
+    var mx = 0, my = 0, m = 0;
+    [best.payload.attacker_loss.unit_id, best.payload.defender_loss.unit_id]
+      .forEach(function (uid) {
+        var u = unitByUid(uid);
+        if (!u) return;
+        var w = unitWorld(u, tt);                 // CURRENT projected position
+        if (!w) {                                 // not yet on the map: use the
+          var s = B.unit_snapshots[best.step - 1].units.filter(  // event snapshot
+            function (z) { return z.unit_id === uid; })[0];
+          if (s) w = { x: wpx(s.position_x), y: wpy(s.position_x, s.position_y) };
+        }
+        if (w) { mx += w.x; my += w.y; m++; }
+      });
+    if (!m) return null;
+    mx /= m; my /= m;
+    var R = kmToWorldPx(ENGAGE_R) * 1.7;         // frame the contact + context
+    return { x0: mx - R, y0: my - R, x1: mx + R, y1: my + R, w: bestW };
+  }
+
+  function applyFollowCamera(tt) {
+    var e = followTarget(tt);
+    if (!e) { fitBox(TACTICAL); return; }
+    // blend corners toward the engagement box by the contact weight, so the
+    // zoom in/out is continuous in t and never cuts
+    fitBox({
+      x0: TACTICAL.x0 + (e.x0 - TACTICAL.x0) * e.w,
+      y0: TACTICAL.y0 + (e.y0 - TACTICAL.y0) * e.w,
+      x1: TACTICAL.x1 + (e.x1 - TACTICAL.x1) * e.w,
+      y1: TACTICAL.y1 + (e.y1 - TACTICAL.y1) * e.w
+    });
   }
   fitCamera();
 
@@ -466,6 +546,9 @@
 
   // unit as a FORMATION: many soldiers in a block, heading along the path,
   // size scaled by personnel. Deterministic offsets (same run -> same shape).
+  // Warships (mobility_class === "warship") render as a FLEET instead: loose
+  // columns of hull+sail silhouettes that scale with surviving strength, so a
+  // naval battle reads as ships and not as infantry blocks.
   function drawFormation(u) {
     var p = WarSimPathAnimator.positionAt(anim, u.unit_id, t);
     if (!p) return;
@@ -480,32 +563,97 @@
     var broken = isBroken(u);
     var col = sideColor(u);
     var rr = rng(scenario.units.indexOf(u) * 991 + 7);
+    var naval = (u.mobility_class || "") === "warship";
 
     ctx.save();
     ctx.translate(cx, cy);
     if (hd !== null) ctx.rotate(hd + Math.PI / 2);   // formation faces march direction
     if (broken) ctx.rotate(0.35);
 
-    // shadow of the whole formation
-    ctx.fillStyle = "rgba(0,0,0,0.4)";
-    ctx.beginPath();
-    ctx.ellipse(0, bh * 0.45, bw * 0.62, bh * 0.34, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (naval) {
+      // hull length and beam scale with surviving strength: a full-strength
+      // fleet shows big ships, a mauled one small ones. Bow points along the
+      // line of march (local -y after the heading rotation).
+      var L = 6.5 + 6.5 * Math.sqrt(frac);           // 6.5 .. 13 world px
+      var W = L * 0.32;
+      var sL = L * 2.05, sW = W * 3.4;               // ship spacing in the fleet
+      bw = cols * sW; bh = rowsN * sL;
+      // shadow of the whole fleet on the water
+      ctx.fillStyle = "rgba(0,10,26,0.45)";
+      ctx.beginPath();
+      ctx.ellipse(0, bh * 0.46, bw * 0.56, bh * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-    var idx = 0;
-    for (var ry = 0; ry < rowsN; ry++) {
-      for (var rx = 0; rx < cols && idx < n; rx++, idx++) {
-        var jx = (rr() - 0.5) * 1.4, jy = (rr() - 0.5) * 1.4;
-        var sxp = (rx - (cols - 1) / 2) * spacing + jx;
-        var syp = (ry - (rowsN - 1) / 2) * spacing + jy;
-        // routed units trail and thin out at the rear
-        if (broken && rr() < 0.25) continue;
-        ctx.fillStyle = col;
-        ctx.strokeStyle = "rgba(10,12,18,0.8)";
-        ctx.lineWidth = 0.6;
-        ctx.beginPath();
-        ctx.arc(sxp, syp, 1.5, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
+      var idx = 0;
+      for (var ry = 0; ry < rowsN; ry++) {
+        for (var rx = 0; rx < cols && idx < n; rx++, idx++) {
+          var jx = (rr() - 0.5) * sW * 0.28, jy = (rr() - 0.5) * sL * 0.28;
+          var sxp = (rx - (cols - 1) / 2) * sW + jx;
+          var syp = (ry - (rowsN - 1) / 2) * sL + jy;
+          var tilt = (rr() - 0.5) * 0.22;            // natural fleet scatter
+          // a routed fleet trails and thins out at the rear
+          if (broken && rr() < 0.25) continue;
+          ctx.save();
+          ctx.translate(sxp, syp);
+          ctx.rotate(tilt);
+          // hull: bow at (0,-L/2), stern at (0,+L/2)
+          ctx.beginPath();
+          ctx.moveTo(0, -L * 0.50);
+          ctx.quadraticCurveTo(W * 0.36, -L * 0.10, W * 0.50, L * 0.28);
+          ctx.quadraticCurveTo(W * 0.44, L * 0.56, 0, L * 0.50);
+          ctx.quadraticCurveTo(-W * 0.44, L * 0.56, -W * 0.50, L * 0.28);
+          ctx.quadraticCurveTo(-W * 0.36, -L * 0.10, 0, -L * 0.50);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(18,24,34,0.95)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(5,8,14,0.9)";
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+          // square sail spread across the beam (billows slightly)
+          ctx.beginPath();
+          ctx.moveTo(-W * 0.78, -L * 0.16);
+          ctx.quadraticCurveTo(0, -L * 0.02, W * 0.78, -L * 0.16);
+          ctx.lineTo(W * 0.78, L * 0.16);
+          ctx.quadraticCurveTo(0, L * 0.02, -W * 0.78, L * 0.16);
+          ctx.closePath();
+          ctx.fillStyle = col;
+          ctx.globalAlpha = 0.92;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          // bow wave: small white V astern of the stern
+          ctx.beginPath();
+          ctx.moveTo(0, L * 0.50);
+          ctx.lineTo(-W * 0.62, L * 0.98);
+          ctx.moveTo(0, L * 0.50);
+          ctx.lineTo(W * 0.62, L * 0.98);
+          ctx.strokeStyle = "rgba(220,235,255,0.30)";
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    } else {
+      // shadow of the whole formation
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.beginPath();
+      ctx.ellipse(0, bh * 0.45, bw * 0.62, bh * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      var idx2 = 0;
+      for (var ry2 = 0; ry2 < rowsN; ry2++) {
+        for (var rx2 = 0; rx2 < cols && idx2 < n; rx2++, idx2++) {
+          var jx2 = (rr() - 0.5) * 1.4, jy2 = (rr() - 0.5) * 1.4;
+          var sxp2 = (rx2 - (cols - 1) / 2) * spacing + jx2;
+          var syp2 = (ry2 - (rowsN - 1) / 2) * spacing + jy2;
+          // routed units trail and thin out at the rear
+          if (broken && rr() < 0.25) continue;
+          ctx.fillStyle = col;
+          ctx.strokeStyle = "rgba(10,12,18,0.8)";
+          ctx.lineWidth = 0.6;
+          ctx.beginPath();
+          ctx.arc(sxp2, syp2, 1.5, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+        }
       }
     }
     ctx.restore();
@@ -591,6 +739,7 @@
   }
 
   function render() {
+    if (followCam) applyFollowCamera(t);   // pure in t: deterministic framing
     drawBackground();
     drawRoutes();
     scenario.units.forEach(drawMarchArrows);
@@ -598,7 +747,8 @@
     scenario.units.forEach(drawFormation);
     drawCues();
     hud.textContent = "day " + Math.ceil(t) + " / " + W + "   (" + t.toFixed(2) +
-                      ")  " + (playing ? speedMult + "x" : "paused");
+                      ")  " + (playing ? speedMult + "x" : "paused") +
+                      "  " + (followCam ? "follow" : "manual");
     slider.value = String(t);
   }
 
@@ -645,17 +795,28 @@
   });
 
   // ------------------------------------------------------------- camera
-  document.getElementById("fit").addEventListener("click", function () { fitCamera(); render(); });
-  document.getElementById("zoomIn").addEventListener("click", function () { cam.scale *= 1.3; render(); });
-  document.getElementById("zoomOut").addEventListener("click", function () { cam.scale /= 1.3; render(); });
+  // any manual camera input hands control to the user (follow OFF); the
+  // [follow] button gives it back to the engagement camera.
+  function setFollow(on) {
+    followCam = !!on;
+    fb.style.fontWeight = followCam ? "bold" : "normal";
+    render();
+  }
+  var fb = document.getElementById("follow");
+  fb.style.fontWeight = "bold";                 // follow is the default
+  fb.addEventListener("click", function () { setFollow(!followCam); });
+  document.getElementById("fit").addEventListener("click", function () { setFollow(false); fitCamera(); render(); });
+  document.getElementById("zoomIn").addEventListener("click", function () { setFollow(false); cam.scale *= 1.3; render(); });
+  document.getElementById("zoomOut").addEventListener("click", function () { setFollow(false); cam.scale /= 1.3; render(); });
   cv.addEventListener("wheel", function (e) {
     e.preventDefault();
+    setFollow(false);
     var f = e.deltaY < 0 ? 1.12 : 1 / 1.12;
     cam.scale = Math.min(40, Math.max(0.2, cam.scale * f));
     render();
   }, { passive: false });
   var drag = null;
-  cv.addEventListener("mousedown", function (e) { drag = { x: e.clientX, y: e.clientY, ox: cam.ox, oy: cam.oy }; });
+  cv.addEventListener("mousedown", function (e) { setFollow(false); drag = { x: e.clientX, y: e.clientY, ox: cam.ox, oy: cam.oy }; });
   window.addEventListener("mousemove", function (e) {
     if (!drag) return;
     cam.ox = drag.ox - (e.clientX - drag.x) / cam.scale;
@@ -677,8 +838,10 @@
             "<b>shaded relief</b> = Copernicus DEM, az-315 light<br>" +
             "<b>rock curtain</b> = elevation cross-section at the map edge<br>" +
             "<b>white arrows</b> = direction of march<br>" +
+            "<b>hull + sail</b> = warship fleets (naval battles, ?bundle=)<br>" +
             "<b>dashed ellipse</b> = engagement radius (" + grid.engagement_radius_km + " km)<br>" +
-            "wheel=zoom · drag=pan · [fit]=tactical box";
+            "<b>follow cam</b> = zooms to engagements (pure in t) · [follow] toggles<br>" +
+            "wheel=zoom · drag=pan · [fit]=tactical box · ?bundle=&lt;name&gt;";
     legend.innerHTML = html;
   })();
 
@@ -716,6 +879,13 @@
     survivors: function (uid) { return Math.round(personnelAt(
       scenario.units.filter(function (z) { return z.unit_id === uid; })[0] || {}, t)); },
     camera: function () { return { scale: cam.scale, ox: cam.ox, oy: cam.oy }; },
+    followCamera: function () { return followCam; },
+    setFollowCamera: function (on) { setFollow(on); return followCam; },
+    // the engagement the camera is framing at time tt (or null = tactical fit)
+    engagement: function (tt) {
+      var e = followTarget(tt);
+      return e ? { x0: e.x0, y0: e.y0, x1: e.x1, y1: e.y1, weight: e.w } : null;
+    },
     tacticalBox: function () { return TACTICAL; },
     dataURL: function () { return cv.toDataURL(); },
     ready: function () { return !!(world && paintTerrain.done); },
