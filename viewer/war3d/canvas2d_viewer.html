@@ -48,7 +48,15 @@
                           COLOURED BY THE TERRAIN CLASS IT CROSSES — plains
                           cheap, mountain avoided. Units render as FORMATIONS
                           (many soldiers, deterministic), heading along the
-                          path tangent, sized by personnel.
+                          path tangent, sized by personnel; warships render as
+                          fleets of hull+sail silhouettes on the same surface.
+     4. "forest/river"    -> an ESA WorldCover 10 m (2020) land-cover overlay
+                          tints forest and water onto the relief mesh, closing
+                          the gap where the engine's DEM classification yields
+                          ZERO forest cells. It is a VIEW ASSUMPTION only:
+                          speckled so it reads as an interpreted layer, never
+                          entered into the engine's terrain classes, routing
+                          costs or combat.
 
   Truth contract (unchanged, binding): positions come only from the immutable
   saved run; the renderer never mutates or invents state. Terrain GEOMETRY is
@@ -125,6 +133,31 @@
   // mesh step in grid units = DEM cell size / engine cell size, so mesh
   // corners land exactly on DEM samples (no oversampling, adapts per battle)
   var MESH = ELEV ? Math.max(0.05, (B.elevation.cell_km || 0.25) / CELL_KM) : 0.25;
+
+  // -------------------------------------------------- land-cover overlay (V1.2)
+  // ESA WorldCover 10 m (v100, 2020) forest/water mask on the SAME grid as
+  // the bundled DEM. VIEW-ONLY: it tints the terrain mesh to close the
+  // forest/river visual gap (the engine's DEM classification yields ZERO
+  // forest cells for Guju), and never enters scenario.grid.rows, routing
+  // costs or combat. The engine's own terrain classes stay authoritative;
+  // the overlay is rendered with a canopy speckle so it reads as an
+  // interpreted layer, not as engine truth (design doc S7.3).
+  var LC = (B.landcover && B.landcover.classes) || null;
+  var LC_W = LC ? B.landcover.width : 0;
+  var LC_H = LC ? B.landcover.height : 0;
+  var LC_FOREST = 10, LC_WATER = 80;          // WorldCover class codes
+
+  // land-cover class at continuous grid coords (same bounds-exact lookup as
+  // elevAt, so a mask cell always covers the same ground as the DEM cell
+  // beneath it)
+  function lcAt(gx, gy) {
+    if (!LC) return 0;
+    var cx = Math.round(gx * (LC_W - 1) / (NX - 1));
+    var cy = Math.round(gy * (LC_H - 1) / (NY - 1));
+    if (cx < 0) cx = 0; else if (cx > LC_W - 1) cx = LC_W - 1;
+    if (cy < 0) cy = 0; else if (cy > LC_H - 1) cy = LC_H - 1;
+    return LC[cy * LC_W + cx];
+  }
 
   // elevation at continuous grid coords. (gx,gy) are cell-CENTRE coords: cell n
   // spans grid [n-0.5, n+0.5], so the map is bounds-exact and clamps at edges.
@@ -321,6 +354,15 @@
     return hs < 0 ? 0 : hs;
   }
 
+  // blend a land-cover overlay colour into a base terrain colour: forest and
+  // water tint the quad, then the Lambertian brightness b is applied by the
+  // caller. k is the blend weight (how strongly the overlay reads).
+  function lcBlend(base, overlay, k) {
+    return [base[0] + (overlay[0] - base[0]) * k,
+            base[1] + (overlay[1] - base[1]) * k,
+            base[2] + (overlay[2] - base[2]) * k];
+  }
+
   function paintTerrain() {
     wctx.fillStyle = "#0b0f14";
     wctx.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -332,7 +374,13 @@
           var row = TERRAIN_ROWS[y];
           for (var x = 0; x < NX; x++) {
             var c = TERRAIN[row[x]] || TERRAIN.plains;
-            wctx.fillStyle = "rgb(" + c.rgb.join(",") + ")";
+            var rgb = c.rgb;
+            var lc = lcAt(x, y);
+            if (lc === LC_FOREST) rgb = lcBlend(rgb, TERRAIN.forest.rgb, 0.7);
+            else if (lc === LC_WATER) rgb = lcBlend(rgb, TERRAIN.river_crossing.rgb, 0.8);
+            wctx.fillStyle = "rgb(" + Math.round(rgb[0]) + "," +
+                                     Math.round(rgb[1]) + "," +
+                                     Math.round(rgb[2]) + ")";
             wctx.fillRect(x * CELL_PX, y * CELL_PX, CELL_PX, CELL_PX);
           }
         }
@@ -363,9 +411,18 @@
           elevAt(sx[i], sy[j + 1]) - e00, S);
         if (b > 1) b = 1;
         var tc = TERRAIN[terrainClassAt(sx[i] + MESH / 2, sy[j] + MESH / 2)] || TERRAIN.plains;
-        wctx.fillStyle = "rgb(" + Math.round(tc.rgb[0] * b) + "," +
-                                 Math.round(tc.rgb[1] * b) + "," +
-                                 Math.round(tc.rgb[2] * b) + ")";
+        var rgb = tc.rgb;
+        // land-cover overlay: forest/water tint + canopy speckle, so the
+        // layer is visibly distinct from the engine terrain classes
+        var lc = lcAt(sx[i] + MESH / 2, sy[j] + MESH / 2);
+        if (lc === LC_FOREST) {
+          rgb = lcBlend(rgb, TERRAIN.forest.rgb, 0.7);
+        } else if (lc === LC_WATER) {
+          rgb = lcBlend(rgb, TERRAIN.river_crossing.rgb, 0.8);
+        }
+        wctx.fillStyle = "rgb(" + Math.round(rgb[0] * b) + "," +
+                                 Math.round(rgb[1] * b) + "," +
+                                 Math.round(rgb[2] * b) + ")";
         var x0 = projX(sx[i]), x1 = projX(sx[i + 1]);
         wctx.beginPath();
         wctx.moveTo(x0, py[j * MX + i]);
@@ -374,6 +431,22 @@
         wctx.lineTo(x0, py[(j + 1) * MX + i]);
         wctx.closePath();
         wctx.fill();
+        // canopy speckle: 1-2 darker dots per forest quad — deterministic
+        // (hash of the quad index), drawn once with the terrain
+        if (lc === LC_FOREST) {
+          var hsh = (i * 374761393 + j * 668265263) & 0x7fffffff;
+          var nsp = 1 + (hsh % 2);
+          for (var sp = 0; sp < nsp; sp++) {
+            hsh = (hsh * 1103515245 + 12345) & 0x7fffffff;
+            var px = x0 + ((hsh % 1000) / 1000) * (x1 - x0);
+            hsh = (hsh * 1103515245 + 12345) & 0x7fffffff;
+            var pyv = py[j * MX + i] +
+                      ((hsh % 1000) / 1000) *
+                      (py[(j + 1) * MX + i] - py[j * MX + i]) * 0.7;
+            wctx.fillStyle = "rgba(20,42,22,0.55)";
+            wctx.fillRect(px, pyv, 1.2, 1.2);
+          }
+        }
       }
     }
 
@@ -837,6 +910,10 @@
     html += "<br><b>route colour</b> = terrain crossed (cost)<br>" +
             "<b>shaded relief</b> = Copernicus DEM, az-315 light<br>" +
             "<b>rock curtain</b> = elevation cross-section at the map edge<br>" +
+            "<b>forest/water tint + speckle</b> = ESA WorldCover 10m 2020" +
+              (LC ? "" : " (no overlay in this bundle)") + "<br>" +
+            "<i>land-cover overlay is a VIEW ASSUMPTION (engine grid has 0" +
+            " forest cells); engine terrain classes stay authoritative</i><br>" +
             "<b>white arrows</b> = direction of march<br>" +
             "<b>hull + sail</b> = warship fleets (naval battles, ?bundle=)<br>" +
             "<b>dashed ellipse</b> = engagement radius (" + grid.engagement_radius_km + " km)<br>" +
@@ -881,6 +958,9 @@
     camera: function () { return { scale: cam.scale, ox: cam.ox, oy: cam.oy }; },
     followCamera: function () { return followCam; },
     setFollowCamera: function (on) { setFollow(on); return followCam; },
+    // land-cover overlay probe (V1.2): class code at a position, or 0
+    landcoverCell: function (gx, gy) { return lcAt(gx, gy); },
+    landcoverPresent: function () { return !!LC; },
     // the engagement the camera is framing at time tt (or null = tactical fit)
     engagement: function (tt) {
       var e = followTarget(tt);

@@ -113,12 +113,30 @@ def main(argv=None) -> int:
         "values": values,
     }
 
+    # optional land-cover overlay (V1.2): ESA WorldCover forest/water mask on
+    # the SAME grid as the bundled DEM. VIEW-ONLY — it tints the terrain mesh
+    # and never enters the engine's terrain classes. Absent for battles whose
+    # window has no meaningful land cover (e.g. Hansan = open sea).
+    lc_path = asset_dir / "landcover.json"
+    landcover = None
+    if lc_path.exists():
+        lc = json.loads(lc_path.read_text(encoding="utf-8"))
+        landcover = {
+            "width": lc["geo"]["width"], "height": lc["geo"]["height"],
+            "cell_km": lc["geo"]["cell_km"],
+            "classes": lc["classes"],          # flat row-major, north-up
+            "overlay": lc["overlay"],          # class code -> layer name
+            "counts": lc["counts"],
+            "provenance": lc["provenance"],
+        }
+
     bundle = {
         "run_id": run_dir.name,
         "scenario": scenario,
         "events": events,
         "unit_snapshots": snapshots,
         "elevation": elevation,
+        "landcover": landcover,
         "terrainGeo": json.loads((asset_dir / "assets.json").read_text(
             encoding="utf-8"))["geo"],
     }
@@ -140,7 +158,17 @@ def main(argv=None) -> int:
           f"{scenario['max_steps']} steps, {len(events)} events, {n_combat} combat")
     print(f"  terrain: DEM {fw}x{fh} @ {fgeo['cell_km']} km -> {tw}x{th} "
           f"@ {args.elev_km} km ({min(values):.1f}..{max(values):.1f} m)")
-    print(f"  open: {(outdir / 'canvas2d_viewer.html').resolve().as_uri()}")
+    if landcover:
+        print(f"  landcover overlay: {landcover['width']}x{landcover['height']} "
+              f"@ {landcover['cell_km']} km - "
+              + ", ".join(f"{k}={v} cells" for k, v in
+                          lc["overlay_counts"].items()))
+    else:
+        print("  landcover overlay: none (no landcover.json for this battle)")
+    bname = args.out_name[:-3] if args.out_name.endswith(".js") else args.out_name
+    print(f"  open: {(outdir / 'canvas2d_viewer.html').resolve().as_uri()}"
+          + (f"?bundle={bname.replace('run_bundle_', '')}"
+             if bname != "run_bundle" else ""))
     return 0
 
 

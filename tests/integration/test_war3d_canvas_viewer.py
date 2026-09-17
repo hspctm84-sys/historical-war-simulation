@@ -16,6 +16,12 @@ and for the opt-in naval bundle (?bundle=hansan):
   - the Hansan fleets replay with the same truth contract (2 warship units,
     6 combats) and render as hull+sail silhouettes, not infantry blocks.
 
+V1.2 adds, for the DEFAULT (Guju) bundle:
+  - an ESA WorldCover 10 m forest/water overlay tints the relief mesh. The
+    engine grid itself still has ZERO forest cells (asserted below as the
+    receipt for the modelling assumption): the overlay is VIEW-ONLY, never
+    entered into the engine's terrain classes, routing costs or combat.
+
 Requires node + a local chrome-headless-shell; skipped otherwise.
 """
 
@@ -298,4 +304,96 @@ def test_hansan_fleets_render_as_ships(hansan_fleets):
     # hull+sail silhouettes cover real pixels at engagement zoom
     assert all(c is not None and c > 20 for c in f["coverage"]), f["coverage"]
     assert f["zoom"] > 2.0, "engagement camera did not zoom onto the naval battle"
+
+
+# ------------------------------------------------------------------- V1.2: land
+# cover overlay. The engine's DEM classification yields ZERO forest cells for
+# Guju (the receipt below), while the engine itself defines a forest class; an
+# ESA WorldCover 10 m mask now tints forest/water onto the relief mesh as a
+# VIEW-ONLY assumption -- the engine's terrain classes stay authoritative.
+
+@pytest.fixture(scope="module")
+def landcover():
+    """Probe the land-cover overlay on the DEFAULT (Guju) bundle."""
+    env = dict(__import__("os").environ, VIEWER_URL=VIEWER.as_uri())
+    script = r"""
+(async () => {
+  const PW = require('C:/Users/hspct/AppData/Roaming/npm/node_modules/@playwright/mcp/node_modules/playwright');
+  const CHS = 'C:/Users/hspct/AppData/Local/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-win64/chrome-headless-shell.exe';
+  const b = await PW.chromium.launch({ executablePath: CHS });
+  const pg = await b.newPage();
+  await pg.goto(process.env.VIEWER_URL, { waitUntil: 'load' });
+  await pg.waitForFunction(() => window.__dsh && window.__dsh.ready(), { timeout: 8000 });
+  const r = await pg.evaluate(() => {
+    const d = window.__dsh, cs = d.canvasSize();
+    const B = window.WAR3D_BUNDLE;
+    const present = d.landcoverPresent();
+    // the gap this overlay closes: the engine grid itself has 0 forest cells
+    const rows = B.scenario.grid.rows;
+    let engineForest = 0;
+    for (const row of rows) for (const c of row) if (c === 'forest') engineForest++;
+    // sample the overlay at engine-cell resolution
+    const NX = B.scenario.grid.width, NY = B.scenario.grid.height;
+    let forest = 0, water = 0;
+    for (let gy = 0; gy < NY; gy += 2)
+      for (let gx = 0; gx < NX; gx += 2) {
+        const c = d.landcoverCell(gx, gy);
+        if (c === 10) forest++; else if (c === 80) water++;
+      }
+    // rendered pixels: forest tint = engine colour lerped 0.7 toward
+    // [76,122,69], then multiplied by the Lambertian brightness 0.34..1.06
+    d.setFollowCamera(false);
+    d.setTime(0);
+    const ctx2 = document.getElementById('cv').getContext('2d');
+    let forestPx = 0, total = 0;
+    for (let y = 30; y < cs.h - 30; y += 9)
+      for (let x = 30; x < cs.w - 30; x += 9) {
+        const p = ctx2.getImageData(x, y, 1, 1).data;
+        total++;
+        let best = 1e9;
+        for (const bb of [0.4, 0.6, 0.8, 1.0]) {
+          const dd = Math.abs(p[0]-76*bb) + Math.abs(p[1]-122*bb) + Math.abs(p[2]-69*bb);
+          if (dd < best) best = dd;
+        }
+        if (best < 60) forestPx++;
+      }
+    const prov = B.landcover && B.landcover.provenance;
+    return { present, engineForest, forest, water,
+             sampled: Math.ceil(NX/2) * Math.ceil(NY/2),
+             forestPx, total, provenance: prov && prov.product };
+  });
+  await b.close();
+  console.log(JSON.stringify(r));
+})().catch(e => { console.log(JSON.stringify({error: e.message.split('\n')[0]})); process.exit(1); });
+"""
+    proc = subprocess.run([_NODE, "-e", script], capture_output=True,
+                          text=True, timeout=180, env=env, cwd=str(REPO),
+                          encoding="utf-8", errors="replace")
+    out = proc.stdout.strip()
+    start = out.find("{")
+    return json.loads(out[start:]) if start >= 0 else {"error": "no JSON from probe"}
+
+
+def test_landcover_overlay_present_on_default_bundle(landcover):
+    """Guju's relief now shows forest/water from real land-cover data."""
+    assert landcover.get("present") is True, "land-cover overlay missing"
+    assert "WorldCover" in (landcover.get("provenance") or ""), \
+        "provenance must name the source product"
+
+
+def test_landcover_overlay_closes_the_forest_gap(landcover):
+    """The engine grid has 0 forest cells; the overlay supplies them, and the
+    supplied counts must be a real share of the window (not noise)."""
+    assert landcover["engineForest"] == 0, \
+        "the engine grid now has forest cells; the assumption tag is stale"
+    assert landcover["forest"] > 0.25 * landcover["sampled"], \
+        f"forest share too low: {landcover['forest']}/{landcover['sampled']}"
+    assert landcover["water"] > 0, "no water/river cells at all"
+
+
+def test_landcover_overlay_actually_renders(landcover):
+    """The tint is visible on the canvas, not just present in the data."""
+    share = landcover["forestPx"] / landcover["total"]
+    assert share > 0.20, f"forest-tinted pixels only {share:.1%} of the canvas"
+
 
