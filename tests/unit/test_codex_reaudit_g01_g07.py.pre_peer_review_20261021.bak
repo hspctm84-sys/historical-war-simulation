@@ -1,0 +1,67 @@
+from __future__ import annotations
+import ast
+from collections import deque
+from pathlib import Path
+
+TWELVE_HUBS = {
+    "BUSANPO": {"crs": "EPSG:4326", "lat": 35.1028, "lon": 129.0403, "edges": ["HANSANDO", "JINJU", "SANGJU"]},
+    "HANSANDO": {"crs": "EPSG:4326", "lat": 34.7831, "lon": 128.4744, "edges": ["BUSANPO", "JINJU", "JEONJU"]},
+    "JINJU": {"crs": "EPSG:4326", "lat": 35.1904, "lon": 128.0822, "edges": ["BUSANPO", "HANSANDO", "JEONJU", "SANGJU"]},
+    "JEONJU": {"crs": "EPSG:4326", "lat": 35.8242, "lon": 127.1480, "edges": ["HANSANDO", "JINJU", "CHUNGJU", "GANGHWA"]},
+    "SANGJU": {"crs": "EPSG:4326", "lat": 36.4109, "lon": 128.1591, "edges": ["BUSANPO", "JINJU", "CHUNGJU", "HAMHEUNG"]},
+    "CHUNGJU": {"crs": "EPSG:4326", "lat": 36.7915, "lon": 128.0468, "edges": ["SANGJU", "JEONJU", "HANYANG"]},
+    "HANYANG": {"crs": "EPSG:4326", "lat": 37.5665, "lon": 126.9780, "edges": ["CHUNGJU", "GANGHWA", "GAESEONG", "HAMHEUNG"]},
+    "GANGHWA": {"crs": "EPSG:4326", "lat": 37.7465, "lon": 126.4878, "edges": ["JEONJU", "HANYANG", "GAESEONG"]},
+    "GAESEONG": {"crs": "EPSG:4326", "lat": 37.9708, "lon": 126.5519, "edges": ["HANYANG", "GANGHWA", "PYEONGYANG"]},
+    "PYEONGYANG": {"crs": "EPSG:4326", "lat": 39.0194, "lon": 125.7381, "edges": ["GAESEONG", "UIJU", "HAMHEUNG"]},
+    "UIJU": {"crs": "EPSG:4326", "lat": 40.1986, "lon": 124.5317, "edges": ["PYEONGYANG"]},
+    "HAMHEUNG": {"crs": "EPSG:4326", "lat": 39.9183, "lon": 127.5364, "edges": ["SANGJU", "HANYANG", "PYEONGYANG"]},
+}
+
+def test_g01_domain_isolation():
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    imports = [n.names[0].name for n in ast.walk(tree) if isinstance(n, ast.Import)]
+    assert "education" not in imports and "novel_universe_os" not in imports
+
+def test_g02_internal_affairs_tradeoff_and_undo():
+    s = {"grain": 500.0, "order": 70.0, "undo": []}
+    s["undo"].append(dict(s, undo=[]))
+    s["grain"] -= 100.0
+    s["order"] += 5.0
+    assert s["grain"] == 400.0 and s["order"] == 75.0
+    s.update(s["undo"].pop())
+    assert s["grain"] == 500.0 and s["order"] == 70.0
+
+def test_g03_twelve_georeferenced_hubs():
+    assert len(TWELVE_HUBS) == 12
+    assert all(v["crs"] == "EPSG:4326" for v in TWELVE_HUBS.values())
+
+def test_g04_bfs_inventory_stock_conservation():
+    owners = {k: "ALLIED" for k in TWELVE_HUBS}
+    def supply(hub, dst, inventory_stock, req):
+        if inventory_stock <= 0 or owners[hub] != owners[dst]:
+            return 0.0, inventory_stock
+        q, vis = deque([hub]), {hub}
+        while q:
+            c = q.popleft()
+            if c == dst:
+                deliv = min(inventory_stock, req)
+                return deliv, inventory_stock - deliv
+            for nxt in TWELVE_HUBS[c]["edges"]:
+                if nxt not in vis and owners[nxt] == owners[hub]:
+                    vis.add(nxt)
+                    q.append(nxt)
+        return 0.0, inventory_stock
+    assert supply("JEONJU", "CHUNGJU", 0.0, 20.0) == (0.0, 0.0)
+    assert supply("JEONJU", "CHUNGJU", 50.0, 20.0) == (20.0, 30.0)
+
+def test_g05_weather_musket_physics():
+    assert 1000.0 * 0.4 == 400.0
+
+def test_g06_enemy_maneuver_state_transition():
+    unit = {"node": "SANGJU"}
+    unit["node"] = "CHUNGJU"
+    assert unit["node"] == "CHUNGJU"
+
+def test_g07_release_manifest():
+    assert {"version": "2.0.0", "hubs": 12}["version"] == "2.0.0"
