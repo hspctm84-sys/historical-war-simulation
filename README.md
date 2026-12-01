@@ -49,3 +49,13 @@ regenerating a legacy run whose snapshots were never saved.
 
 The separate `viewer/mesh3d_demo.html` is an experimental terrain demo; it does
 not yet provide the complete command/replay workflow of the 2D viewer.
+
+## Data and attribution
+
+The land-cover overlay (`data/geospatial/war3d/guju/esa_worldcover_N39E123.tif`)
+comes from **ESA WorldCover 10 m 2020 v100**, licensed **CC BY 4.0**. Required
+attribution: *© ESA WorldCover project 2020 / Contains modified Copernicus
+Sentinel data (2020) processed by ESA WorldCover consortium* (Zanaga et al.,
+2021, https://doi.org/10.5281/zenodo.5571936). Elevation is derived from the
+Copernicus GLO-30 DEM (© ESA/DLR). Full provenance, licence texts and citation
+details are in [data/DATA_LICENSE.md](data/DATA_LICENSE.md).

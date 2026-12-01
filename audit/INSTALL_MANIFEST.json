@@ -2,8 +2,8 @@
   "timestamp": "2026-08-27T10:15:00+09:00",
   "os_version": "Windows 11",
   "python_version": "3.12.10",
-  "python_launcher": "C:\\WINDOWS\\py -3.12 (C:\\Users\\hspct\\AppData\\Local\\Programs\\Python\\Python312\\python.exe)",
-  "venv_path": "D:\\AI\\Historical-War-Simulation\\.venv",
+  "python_launcher": "C:\\WINDOWS\\py -3.12 (C:\\Users\\<user>\\AppData\\Local\\Programs\\Python\\Python312\\python.exe)",
+  "venv_path": "<repo-root>\\.venv",
   "venv_recreated": "2026-08-27 (was shadowed by Hermes venv via PYTHONPATH env var)",
   "installed_packages": {
     "war-sim": "0.1.0 (editable)",

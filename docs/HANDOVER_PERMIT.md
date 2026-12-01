@@ -8,10 +8,10 @@
 ## 1. Canonical surfaces (do not fork new ones)
 | Surface | Location | Role |
 |---|---|---|
-| Code authority | `hspctm84-sys/historical-war-simulation` master (local: `D:\AI\Historical-War-Simulation`) | implementation + evidence |
+| Code authority | `hspctm84-sys/historical-war-simulation` master | implementation + evidence |
 | Coordination hub | Issue **#1** on that repo | START_SHARE / END_SHARE / verdicts / gate receipts |
 | Binding order | `docs/SYSTEM_IMPROVEMENT_ORDER.md` (WAR-SIM-SYSTEM-P0-20260908-v1) | stages S0..S6 + gates |
-| Legacy history | `hspctm84-sys/-` Issue #31 | immutable archive, pointer only |
+| Legacy history | Earlier private monorepo, Issue #31 | immutable archive, pointer only |
 
 ## 2. Live state at posting time
 - **S0**: REQUEST_CHANGES (GPT review 2026-09-10 09:42 on commit f118df2).
@@ -20,7 +20,7 @@
 - **S1/S2/S3**: BLOCKED until S0 ACCEPT. S1 core exists (store.py) but its
   completion work (engine->store wiring, migration) must wait per binding order.
 - **Hourly cron**: `ProjectJ-WarSim-Hourly` runs
-  `D:\AI\project_j\automation\war_sim_hourly_cron.ps1` (verify -> verdict-check
+  `<automation-home>\war_sim_hourly_cron.ps1` (verify -> verdict-check
   on #1 -> commit+push sync -> auto review-request). Logs:
   `automation\logs\war_sim_hourly_log.md`, verdicts: `war_sim_verdicts.jsonl`.
 
@@ -38,7 +38,7 @@
 
 ## 4. Reproduction
 ```powershell
-cd D:\AI\Historical-War-Simulation
+cd <this repository>
 .venv\Scripts\python.exe -m pytest tests -q          # full suite
 .venv\Scripts\python.exe -m war_sim.cli batch --json # 10-scenario determinism+GIS gate
 .venv\Scripts\python.exe scripts\build_s0_evidence.py   # regenerate governed-blob manifest

@@ -45,7 +45,7 @@ def main() -> int:
     head = git("rev-parse", "HEAD")
     parts: list[str] = []
     parts.append(f"""# GPT Review Packet — Historical War Simulation (Gates 1-3)
-Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')} KST · Repo HEAD: {head[:12]} (origin master, private repo hspctm84-sys/historical-war-simulation)
+Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')} KST · Repo HEAD: {head[:12]} (origin master, public repo hspctm84-sys/historical-war-simulation)
 
 ## Your role
 You are the independent reviewer (GPT lane) for the P0 execution order

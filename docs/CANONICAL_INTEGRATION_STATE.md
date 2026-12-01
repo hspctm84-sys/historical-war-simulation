@@ -10,7 +10,7 @@ Effective immediately:
 - **Authoritative code and implementation state:** `hspctm84-sys/historical-war-simulation`, branch `master`.
 - **Canonical execution order:** `docs/SYSTEM_IMPROVEMENT_ORDER.md`, Order ID `WAR-SIM-SYSTEM-P0-20260908-v1`.
 - **Canonical live coordination/review hub:** `hspctm84-sys/historical-war-simulation` Issue #1.
-- **Legacy/history-only surfaces:** `hspctm84-sys/-` Issue #31 and PR #8. Preserve them for provenance and historical audit only; they are no longer the live implementation authority.
+- **Legacy/history-only surfaces:** the earlier private monorepo, Issue #31 and PR #8. Preserve them for provenance and historical audit only; they are no longer the live implementation authority.
 - Novel is paused in this lane.
 
 This is a state consolidation, not a destructive history rewrite. Existing commits and audit comments remain intact.
@@ -102,7 +102,7 @@ Every submission must include:
 - peer-impact verdict and compliance verdict;
 - exact next permitted action.
 
-Old `hspctm84-sys/-` Issue #31 receives only a continuity pointer when useful. PR #8 remains historical governance evidence.
+The earlier private monorepo's Issue #31 receives only a continuity pointer when useful. PR #8 remains historical governance evidence.
 
 ## 6. Current first action
 

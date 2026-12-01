@@ -21,7 +21,7 @@ requires a future lock/install verification. See README for current commands.
 
 - **Date**: 2026-09-05 (T14 closeout)
 - **Owner lanes**: dsh (engine/scenarios/tests/pipeline) · Antigravity (viewer/visual QA/terrain sourcing) — coordination on monorepo issue **#31**
-- **Origin**: https://github.com/hspctm84-sys/historical-war-simulation (private, master)
+- **Origin**: https://github.com/hspctm84-sys/historical-war-simulation (public, master)
 
 ## Milestone chain (all verified, all pushed)
 
