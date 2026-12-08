@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="270" viewBox="0 0 980 270" role="img" aria-label="Pipeline: sources to claims to scenario to engine to run store to map viewer">
+  <rect x="0" y="0" width="980" height="270" rx="14" fill="#f7f8fa" stroke="#d7dbe2"/>
+  <text x="24" y="34" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#3b4250">How a battle moves through the repository</text>
+  <text x="24" y="54" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#6b7280">Evidence gates come before features. Missing evidence stays UNKNOWN; assumptions are labelled, never merged into sources.</text>
+
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <rect x="24" y="86" width="140" height="96" rx="10" fill="#ffffff" stroke="#c3cad6"/>
+    <text x="94" y="116" font-size="13" font-weight="600" fill="#2f3640" text-anchor="middle">Sources</text>
+    <text x="94" y="136" font-size="11" fill="#6b7280" text-anchor="middle">editions, scans,</text>
+    <text x="94" y="152" font-size="11" fill="#6b7280" text-anchor="middle">maps, GIS layers</text>
+
+    <rect x="184" y="86" width="150" height="96" rx="10" fill="#ffffff" stroke="#c3cad6"/>
+    <text x="259" y="112" font-size="13" font-weight="600" fill="#2f3640" text-anchor="middle">Source claims</text>
+    <text x="259" y="132" font-size="11" fill="#6b7280" text-anchor="middle">locator · translation</text>
+    <text x="259" y="148" font-size="11" fill="#6b7280" text-anchor="middle">reviewer · contradictions</text>
+    <text x="259" y="168" font-size="11" fill="#b45309" text-anchor="middle">gaps stay UNKNOWN</text>
+
+    <rect x="354" y="86" width="140" height="96" rx="10" fill="#ffffff" stroke="#c3cad6"/>
+    <text x="424" y="116" font-size="13" font-weight="600" fill="#2f3640" text-anchor="middle">Scenario</text>
+    <text x="424" y="136" font-size="11" fill="#6b7280" text-anchor="middle">claims used +</text>
+    <text x="424" y="152" font-size="11" fill="#6b7280" text-anchor="middle">assumptions, versioned</text>
+
+    <rect x="514" y="86" width="140" height="96" rx="10" fill="#ffffff" stroke="#c3cad6"/>
+    <text x="584" y="116" font-size="13" font-weight="600" fill="#2f3640" text-anchor="middle">Engine</text>
+    <text x="584" y="136" font-size="11" fill="#6b7280" text-anchor="middle">deterministic, headless</text>
+    <text x="584" y="152" font-size="11" fill="#6b7280" text-anchor="middle">terrain + time steps</text>
+
+    <rect x="674" y="86" width="150" height="96" rx="10" fill="#ffffff" stroke="#c3cad6"/>
+    <text x="749" y="112" font-size="13" font-weight="600" fill="#2f3640" text-anchor="middle">Run store</text>
+    <text x="749" y="132" font-size="11" fill="#6b7280" text-anchor="middle">immutable save,</text>
+    <text x="749" y="148" font-size="11" fill="#6b7280" text-anchor="middle">manifest + digest,</text>
+    <text x="749" y="164" font-size="11" fill="#6b7280" text-anchor="middle">replay-verifiable</text>
+
+    <rect x="844" y="86" width="112" height="96" rx="10" fill="#ffffff" stroke="#c3cad6"/>
+    <text x="900" y="116" font-size="13" font-weight="600" fill="#2f3640" text-anchor="middle">Map viewer</text>
+    <text x="900" y="136" font-size="11" fill="#6b7280" text-anchor="middle">real terrain,</text>
+    <text x="900" y="152" font-size="11" fill="#6b7280" text-anchor="middle">step by step</text>
+  </g>
+
+  <g stroke="#9aa3b2" stroke-width="1.6" fill="none">
+    <path d="M164 134 H180"/><path d="M176 129 L182 134 L176 139"/>
+    <path d="M334 134 H350"/><path d="M346 129 L352 134 L346 139"/>
+    <path d="M494 134 H510"/><path d="M506 129 L512 134 L506 139"/>
+    <path d="M654 134 H670"/><path d="M666 129 L672 134 L666 139"/>
+    <path d="M824 134 H840"/><path d="M836 129 L842 134 L836 139"/>
+  </g>
+
+  <text x="24" y="222" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#6b7280">Early prototype: the evidence and run-store stages are implemented; historical calibration and a playable slice are planned, not done.</text>
+  <text x="24" y="242" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#6b7280">A model outcome — including a defeat — is never presented as a historical record.</text>
+</svg>
