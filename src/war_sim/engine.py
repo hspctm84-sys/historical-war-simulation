@@ -10,7 +10,10 @@ from pydantic import BaseModel, Field, model_validator
 
 from war_sim.domain import UnitState, MobilityClass
 from war_sim.terrain import TerrainType, get_terrain_cost
-from war_sim.combat import CombatResult, CombatIntensity, resolve_combat
+from war_sim.combat import (
+    CombatIntensity, CombatLossRecord, CombatResult, collapse_status,
+    partition_casualties, resolve_combat,
+)
 from war_sim.logistics import update_unit_logistics_and_fatigue, StateDeltaLog
 from war_sim.rules import SimulationRule, evaluate_condition, apply_rule_actions
 
@@ -240,7 +243,7 @@ def _move_unit(
 
     Mutates unit position in place and emits a movement event.
     """
-    if unit.personnel_scenario <= 0 or unit.current_order not in ("attack", "march", "retreat"):
+    if unit.surrendered or unit.personnel_scenario <= 0 or unit.current_order not in ("attack", "march", "retreat"):
         return
     if not grid:
         return
@@ -396,6 +399,54 @@ class SimulationRunResult(BaseModel):
     unit_snapshots: List[UnitSnapshot] = Field(default_factory=list)
 
 
+def _apply_combat_losses(unit: UnitState, contacts: list[CombatResult]) -> None:
+    """Reconcile simultaneous hits once, keeping event totals equal to state deltas."""
+    losses: list[CombatLossRecord] = []
+    ratios = []
+    for contact in contacts:
+        if contact.attacker_loss.unit_id == unit.unit_id:
+            losses.append(contact.attacker_loss)
+            ratios.append(contact.attacker_power / max(0.1, contact.defender_power))
+        else:
+            losses.append(contact.defender_loss)
+            ratios.append(contact.defender_power / max(0.1, contact.attacker_power))
+
+    requested = sum(loss.personnel_lost for loss in losses)
+    routed, surrendered = collapse_status(unit, requested, min(ratios))
+    total = unit.personnel_scenario if surrendered else min(requested, unit.personnel_scenario)
+    # Allocate the available personnel proportionally. Contacts arrive in
+    # canonical unit order, which breaks ties between equal remainders.
+    if total != requested:
+        shares = [divmod(total * loss.personnel_lost, requested) for loss in losses]
+        extra = total - sum(count for count, _ in shares)
+        by_remainder = sorted(range(len(losses)), key=lambda i: shares[i][1], reverse=True)
+        for rank, i in enumerate(by_remainder):
+            losses[i].personnel_lost = shares[i][0] + int(rank < extra)
+
+    for contact, loss in zip(contacts, losses):
+        loss.routed = routed
+        loss.surrendered = surrendered
+        loss.killed, loss.wounded, loss.captured, loss.routed_personnel = partition_casualties(
+            loss.personnel_lost, contact.intensity, surrendered, routed
+        )
+        unit.casualties_killed += loss.killed
+        unit.casualties_wounded += loss.wounded
+        unit.casualties_captured += loss.captured
+        unit.casualties_routed += loss.routed_personnel
+
+    unit.personnel_scenario -= total
+    unit.morale = max(0.0, round(unit.morale + sum(loss.morale_delta for loss in losses), 3))
+    unit.cohesion = max(0.0, round(unit.cohesion + sum(loss.cohesion_delta for loss in losses), 3))
+    unit.fatigue = min(1.0, round(unit.fatigue + sum(loss.fatigue_delta for loss in losses), 3))
+    if routed:
+        unit.surrendered = surrendered
+        # Preserve a recorded withdrawal if it ended in surrender. Surrendered
+        # units cannot execute the order or participate in further combat.
+        if unit.current_order != "retreat":
+            unit.current_order = "hold" if surrendered else "retreat"
+        unit.order_target = None
+
+
 def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
     """Execute a deterministic simulation run with dynamic conditional triggers."""
     # Canonical unit order by unit_id guarantees engine-level order invariance
@@ -461,7 +512,7 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
         #        melee at Guju),
         #      - each unordered pair resolves at most once per step,
         #      - attackers pick their NEAREST eligible enemy (strict <, so
-        #        ties keep scenario order) — fully deterministic, no set
+        #        ties keep canonical unit order) — fully deterministic, no set
         #        iteration, run hashes stable across processes.
         if scenario.grid:
             try:
@@ -479,17 +530,20 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
         else:
             engagement_radius = 0.0
 
-        unit_list: List[UnitState] = list(units.values())  # scenario order (deterministic)
-        attacked: set = set()   # units that already acted as attacker this step
+        # Freeze post-movement strength, orders and eligibility for the entire step.
+        unit_list = [
+            unit.model_copy() for unit in units.values()
+            if unit.personnel_scenario > 0 and not unit.surrendered
+        ]
+        engagements: list[CombatResult] = []
+        contacts: dict[str, list[CombatResult]] = {}
         pair_done: set = set()  # frozenset({atk_id, defe_id}) resolved this step
         for atk in unit_list:
-            if atk.personnel_scenario <= 0 or atk.unit_id in attacked:
-                continue
             best = None
             best_d = None
             best_is_pursuit = False
             for defe in unit_list:
-                if defe.personnel_scenario <= 0 or defe.unit_id == atk.unit_id or defe.side == atk.side:
+                if defe.side == atk.side:
                     continue
                 if frozenset((atk.unit_id, defe.unit_id)) in pair_done:
                     continue
@@ -521,7 +575,6 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
             if best is None:
                 continue
             defe = best
-            attacked.add(atk.unit_id)
             pair_done.add(frozenset((atk.unit_id, defe.unit_id)))
             terrain = _terrain_at(scenario.grid, atk.position_x, atk.position_y)
             atk_mult = 1.0  # Attacker moves onto terrain at face value
@@ -537,50 +590,32 @@ def run_scenario(scenario: SimulationScenario) -> SimulationRunResult:
                 dt_days=scenario.dt_days,
             )
 
-            # Apply casualties + morale/cohesion/fatigue deltas
-            atk_loss = c_res.attacker_loss
-            def_loss = c_res.defender_loss
+            engagements.append(c_res)
+            contacts.setdefault(atk.unit_id, []).append(c_res)
+            contacts.setdefault(defe.unit_id, []).append(c_res)
 
-            for u, loss in ((units[atk.unit_id], atk_loss), (units[defe.unit_id], def_loss)):
-                # Personnel conservation
-                act_lost = min(u.personnel_scenario, loss.personnel_lost)
-                if act_lost < loss.personnel_lost:
-                    scale = act_lost / max(1, loss.personnel_lost)
-                    k = int(loss.killed * scale)
-                    w = int(loss.wounded * scale)
-                    c = int(loss.captured * scale)
-                    r = act_lost - (k + w + c)
-                else:
-                    k, w, c, r = loss.killed, loss.wounded, loss.captured, loss.routed_personnel
-                
-                u.personnel_scenario -= act_lost
-                u.casualties_killed += k
-                u.casualties_wounded += w
-                u.casualties_captured += c
-                u.casualties_routed += r
+        for uid, hits in contacts.items():
+            _apply_combat_losses(units[uid], hits)
 
-                u.morale = max(0.0, round(u.morale + loss.morale_delta, 3))
-                u.cohesion = max(0.0, round(u.cohesion + loss.cohesion_delta, 3))
-                u.fatigue = min(1.0, round(u.fatigue + loss.fatigue_delta, 3))
-
-                if getattr(loss, "surrendered", False):
-                    u.surrendered = True
-                    u.current_order = "hold"
-                    u.order_target = None
-                elif loss.routed:
-                    u.current_order = "retreat"
-                    u.order_target = None
-
+        for result in engagements:
+            atk = units[result.attacker_loss.unit_id]
+            defe = units[result.defender_loss.unit_id]
+            if result.attacker_loss.routed or result.defender_loss.routed:
+                result.winner_side = None
+                if not result.attacker_loss.routed:
+                    result.winner_side = atk.side
+                elif not result.defender_loss.routed:
+                    result.winner_side = defe.side
+            pursuit = result.intensity == CombatIntensity.PURSUIT
             events.append(
                 SimulationEvent(
                     step=step,
-                    event_type="pursuit_engagement" if best_is_pursuit else "combat_engagement",
+                    event_type="pursuit_engagement" if pursuit else "combat_engagement",
                     description=(
-                        f"{'Pursuit' if best_is_pursuit else 'Combat'} at "
-                        f"({atk.position_x}, {atk.position_y}) [{terrain.value}]: "
-                        f"{atk.side} vs {defe.side}. Winner: {c_res.winner_side}"
+                        f"{'Pursuit' if pursuit else 'Combat'} at {result.location}: "
+                        f"{atk.side} vs {defe.side}. Winner: {result.winner_side}"
                     ),
-                    payload=c_res.model_dump(),
+                    payload=result.model_dump(),
                 )
             )
 
@@ -631,4 +666,3 @@ def run_scenario_and_store(
         stochastic_policy=f"seeded:{scenario.seed}",
     )
     return result, manifest, manifest_path
-

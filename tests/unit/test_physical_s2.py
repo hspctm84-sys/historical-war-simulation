@@ -1,6 +1,8 @@
 """S2 Physical Invariant and Behavioral Verification Suite."""
 from __future__ import annotations
 
+import math
+
 import pytest
 from war_sim.domain import UnitState, MobilityClass
 from war_sim.combat import (
@@ -11,6 +13,85 @@ from war_sim.combat import (
 )
 from war_sim.engine import run_scenario, _advance_along_path, SimulationScenario
 from war_sim.batch import _discover_scenarios, _load_scenario, _build_scenario
+
+
+def _infantry(uid, side, strength, **kwargs):
+    return UnitState(
+        unit_id=uid, side=side, mobility_class=MobilityClass.INFANTRY,
+        personnel_min=strength, personnel_max=strength, personnel_scenario=strength,
+        position_x=0, position_y=0, **kwargs,
+    )
+
+
+def test_cumulative_rout_and_nonholding_surrender():
+    strong = _infantry("A", "blue", 100000)
+    weak = _infantry("B", "red", 1000, current_order="attack")
+    first = resolve_combat(strong, weak, 1).defender_loss
+    assert first.personnel_lost == 600
+    assert not first.routed  # Exactly 40% remain.
+    weak.personnel_scenario -= first.personnel_lost
+    weak.casualties_killed = first.killed
+    weak.casualties_wounded = first.wounded
+    weak.casualties_captured = first.captured
+    weak.casualties_routed = first.routed_personnel
+    assert resolve_combat(strong, weak, 2).defender_loss.routed
+
+    weak.morale = 0.04
+    assert not resolve_combat(weak, strong, 3).attacker_loss.surrendered
+    weak.casualties_wounded += 360
+    weak.personnel_scenario -= 360
+    assert resolve_combat(weak, strong, 4).attacker_loss.surrendered
+
+
+def test_surrendered_unit_with_remaining_personnel_cannot_engage():
+    units = [_infantry("A", "blue", 100, surrendered=True), _infantry("B", "red", 100)]
+    run = run_scenario(SimulationScenario(scenario_id="inactive", name="inactive", units=units))
+    assert not any(e.event_type.endswith("_engagement") for e in run.events)
+
+
+@pytest.mark.parametrize(("strengths", "expected_loss"), [((3000, 4000), 645), ((10000, 20000), 1000)])
+def test_many_to_one_uses_same_defender_before_either_hit(strengths, expected_loss):
+    def fight(left, right):
+        units = [
+            _infantry("A", "blue", left),
+            _infantry("B", "blue", right),
+            _infantry("Z", "red", 1000),
+        ]
+        run = run_scenario(SimulationScenario(
+            scenario_id="pincer", name="pincer", units=units, max_steps=1,
+        ))
+        hits = [e.payload for e in run.events if e.event_type == "combat_engagement"]
+        assert len(hits) == 2
+        assert hits[0]["defender_power"] == hits[1]["defender_power"]
+        a, b, defender = run.final_units
+        lost = sum(h["defender_loss"]["personnel_lost"] for h in hits)
+        # Each hit is individually capped at 60%. Together they trigger rout.
+        assert defender.current_order == "retreat"
+        assert all(h["defender_loss"]["routed"] for h in hits)
+        assert lost == expected_loss
+        assert lost == 1000 - defender.personnel_scenario
+        assert lost == (defender.casualties_killed + defender.casualties_wounded
+                        + defender.casualties_captured + defender.casualties_routed)
+        return defender, {left: a.personnel_scenario, right: b.personnel_scenario}
+
+    # Swap which attacker acts first even after the engine sorts unit IDs.
+    assert fight(*strengths) == fight(*reversed(strengths))
+
+
+def test_capped_loss_error_decreases_over_one_day():
+    # Against overwhelming force, dN/dt = -0.6 N. Compare fractional
+    # loss to the continuous solution over a fixed day, before rout.
+    previous_error = 0.03
+    for steps in (4, 8, 16):
+        units = [_infantry("A", "blue", 1000000), _infantry("B", "red", 10000)]
+        run = run_scenario(SimulationScenario(
+            scenario_id="attrition", name="attrition", units=units,
+            max_steps=steps, dt_days=1 / steps,
+        ))
+        error = abs(run.final_units[1].personnel_scenario / 10000 - math.exp(-0.6))
+        assert error < previous_error
+        previous_error = error
+    assert error < 0.007
 
 
 def test_partition_casualties_conservation():
@@ -102,6 +183,7 @@ def test_surrender_reachability_in_full_simulation():
         grid=grid,
     )
     res = run_scenario(sc)
+    assert [e.step for e in res.events if e.event_type.endswith("_engagement")] == [1]
     fin_defe = next(u for u in res.final_units if u.unit_id == "DEF_POCKET")
     assert getattr(fin_defe, "surrendered", False) is True, "Unit failed to reach surrendered state in full simulation"
     assert fin_defe.casualties_captured > 0, "No prisoners captured on surrender"
@@ -506,7 +588,7 @@ def test_authoritative_engine_resolution_convergence_across_combat_and_movement(
 
     # 4. Surrender / Rout state convergence
     assert r1["def_surrendered"] is True and r2["def_surrendered"] is True and r4["def_surrendered"] is True
-    assert r1["def_captured"] == r2["def_captured"] == r4["def_captured"] == 76
+    assert r1["def_captured"] == r2["def_captured"] == r4["def_captured"] == 90
 
 
 def test_authoritative_engine_temporal_dt_convergence_across_physical_duration():
@@ -587,6 +669,7 @@ def test_authoritative_engine_temporal_dt_convergence_across_physical_duration()
     assert r_dt25["def_surrendered"] is True
     assert r_dt10["def_morale"] == r_dt05["def_morale"] == r_dt25["def_morale"] == 0.0
 
-    # 3. Casualty convergence: captured prisoners and total losses converge smoothly as Δt -> 0
-    assert r_dt10["def_losses"] >= r_dt05["def_losses"] >= r_dt25["def_losses"] > 60
-    assert r_dt10["def_captured"] >= r_dt05["def_captured"] >= r_dt25["def_captured"] > 60
+    # The entire pocket surrenders once, independent of the step size.
+    for result in (r_dt10, r_dt05, r_dt25):
+        assert result["def_losses"] == 100
+        assert result["def_captured"] == 90

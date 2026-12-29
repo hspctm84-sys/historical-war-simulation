@@ -288,7 +288,7 @@ class TestGujuGridValidationScenario:
 
 class TestGujuGridDelayedShockWhatIf:
     """E13 sensitivity: delaying the Kim Zong-hyeon flank shock from day 3 to
-    day 5 must materially change the outcome (higher Khitan survival, higher
+    day 5 must materially change the outcome (later Khitan surrender, higher
     Goryeo losses) — the timing of the cavalry strike was decisive."""
 
     def _load(self, filename: str):
@@ -307,8 +307,16 @@ class TestGujuGridDelayedShockWhatIf:
         delayed = run_scenario(self._load("guju_grid_whatif_delayed_shock.json"))
         b, d = self._by_id(base), self._by_id(delayed)
 
-        # More Khitan survive when the shock is delayed
-        assert d["UNIT-LIAO-KHITAN-MAIN"].personnel_scenario > b["UNIT-LIAO-KHITAN-MAIN"].personnel_scenario
+        # Both forces eventually surrender. Compare active strength at the
+        # same time, when the baseline first leaves combat.
+        def khitan_at(snapshot):
+            return next(u for u in snapshot.units if u.unit_id == "UNIT-LIAO-KHITAN-MAIN")
+
+        index = next(i for i, snap in enumerate(base.unit_snapshots) if khitan_at(snap).surrendered)
+        delayed_unit = khitan_at(delayed.unit_snapshots[index])
+        assert not delayed_unit.surrendered
+        assert delayed_unit.personnel_scenario > khitan_at(base.unit_snapshots[index]).personnel_scenario
+        assert d["UNIT-LIAO-KHITAN-MAIN"].surrendered
         # Goryeo main takes materially heavier losses
         assert d["UNIT-GORYEO-MAIN-GANG"].personnel_scenario < b["UNIT-GORYEO-MAIN-GANG"].personnel_scenario
 

@@ -91,6 +91,21 @@ def compute_effective_combat_power(unit: UnitState, terrain_multiplier: float = 
     return round(power, 2)
 
 
+def collapse_status(unit: UnitState, lost: int, power_ratio: float) -> tuple[bool, bool]:
+    """Compare survivors to strength before all recorded combat losses."""
+    strength = (
+        unit.personnel_scenario + unit.casualties_killed + unit.casualties_wounded
+        + unit.casualties_captured + unit.casualties_routed
+    )
+    remaining = unit.personnel_scenario - lost
+    routed = remaining < strength * 0.4 or unit.morale < 0.25 or unit.cohesion < 0.20
+    surrendered = (
+        routed and power_ratio < 0.05 and unit.morale <= 0.05
+        and (remaining < strength * 0.02 or unit.current_order == "hold")
+    )
+    return routed, surrendered
+
+
 def resolve_combat(
     attacker: UnitState,
     defender: UnitState,
@@ -125,39 +140,16 @@ def resolve_combat(
     atk_loss_pct = min(0.6 * dt_days, base_rate * (def_ratio / max(0.1, atk_ratio)))
     def_loss_pct = min(0.6 * dt_days, base_rate * (atk_ratio / max(0.1, def_ratio)))
 
-    atk_men_lost = int(attacker.personnel_scenario * atk_loss_pct)
-    def_men_lost = int(defender.personnel_scenario * def_loss_pct)
+    atk_men_lost = min(attacker.personnel_scenario, int(attacker.personnel_scenario * atk_loss_pct))
+    def_men_lost = min(defender.personnel_scenario, int(defender.personnel_scenario * def_loss_pct))
 
-    # S2 Reachable rout & surrender
-    atk_routed = (
-        (attacker.personnel_scenario - atk_men_lost < attacker.personnel_scenario * 0.4)
-        or (attacker.morale < 0.25)
-        or (attacker.cohesion < 0.20)
-    )
-    def_routed = (
-        (defender.personnel_scenario - def_men_lost < defender.personnel_scenario * 0.4)
-        or (defender.morale < 0.25)
-        or (defender.cohesion < 0.20)
-    )
-
-    atk_surrendered = (
-        atk_routed
-        and (atk_pow / max(0.1, def_pow) < 0.05)
-        and (attacker.morale <= 0.05)
-        and (
-            (attacker.personnel_scenario - atk_men_lost < attacker.personnel_scenario * 0.02)
-            or (attacker.current_order == "hold")
-        )
-    )
-    def_surrendered = (
-        def_routed
-        and (def_pow / max(0.1, atk_pow) < 0.05)
-        and (defender.morale <= 0.05)
-        and (
-            (defender.personnel_scenario - def_men_lost < defender.personnel_scenario * 0.02)
-            or (defender.current_order == "hold")
-        )
-    )
+    atk_routed, atk_surrendered = collapse_status(attacker, atk_men_lost, atk_pow / max(0.1, def_pow))
+    def_routed, def_surrendered = collapse_status(defender, def_men_lost, def_pow / max(0.1, atk_pow))
+    # A surrender removes the entire remaining force from active strength.
+    if atk_surrendered:
+        atk_men_lost = attacker.personnel_scenario
+    if def_surrendered:
+        def_men_lost = defender.personnel_scenario
 
     atk_k, atk_w, atk_c, atk_r = partition_casualties(atk_men_lost, intensity, atk_surrendered, atk_routed)
     def_k, def_w, def_c, def_r = partition_casualties(def_men_lost, intensity, def_surrendered, def_routed)
