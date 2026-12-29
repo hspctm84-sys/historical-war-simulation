@@ -61,19 +61,11 @@
       "winner_side": "joseon"
     },
     {
-      "attacker_losses": 175,
+      "attacker_losses": 293,
       "defender_losses": 0,
       "kind": "combat",
       "location": "(25.0, 43.0) [sea]",
       "step": 5,
-      "winner_side": "joseon"
-    },
-    {
-      "attacker_losses": 70,
-      "defender_losses": 0,
-      "kind": "combat",
-      "location": "(25.0, 43.0) [sea]",
-      "step": 6,
       "winner_side": "joseon"
     }
   ],
@@ -84,14 +76,14 @@
     "winner": "joseon"
   },
   "outcome_method": "retreat-order heuristic; objectives, orderly withdrawal and historical victory are not validated",
-  "run_hash": "cbb3af51c3c832724cd3dd948885ce5b415a4f3ebaab97f4379f8d059ea1642a",
-  "run_id": "RUN-SCN-HANSAN-1592-DEM-NAVAL-cbb3af51c3c8",
+  "run_hash": "e87a5bc70b4ae2034e020054458f73484ea6c5a9f8c0520d19350291bdc3774f",
+  "run_id": "RUN-SCN-HANSAN-1592-DEM-NAVAL-e87a5bc70b4a",
   "schema": "battle_summary.v1",
   "sides": {
     "japan": {
-      "loss_rate": 0.992,
-      "losses": 5952,
-      "personnel_final": 48,
+      "loss_rate": 1.0,
+      "losses": 6000,
+      "personnel_final": 0,
       "personnel_initial": 6000,
       "routed": true,
       "units": [
@@ -99,15 +91,15 @@
           "assumption_ids": [
             "ASSUMP-HANSAN-DEM-POS-02"
           ],
-          "captured": 1045,
+          "captured": 1261,
           "final_morale": 0.0,
           "final_order": "retreat",
-          "killed": 2009,
+          "killed": 1938,
           "location": "North of Hansando (lured out of Gadeokdo bay per Nanjung Ilgi)",
-          "loss_rate": 0.992,
-          "losses": 5952,
+          "loss_rate": 1.0,
+          "losses": 6000,
           "mobility_class": "warship",
-          "personnel_final": 48,
+          "personnel_final": 0,
           "personnel_initial": 6000,
           "personnel_range": [
             4000,
@@ -118,10 +110,10 @@
             "SRC-SILLOK-159207"
           ],
           "routed": true,
-          "routed_personnel": 1054,
-          "surrendered": false,
+          "routed_personnel": 1003,
+          "surrendered": true,
           "unit_id": "UNIT-JAPAN-WAKIZAKA-FLEET",
-          "wounded": 1844
+          "wounded": 1798
         }
       ]
     },
